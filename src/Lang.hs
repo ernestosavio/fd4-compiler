@@ -23,17 +23,22 @@ module Lang where
 import           Common                         ( Pos )
 import           Data.List.Extra                ( nubSort )
 
--- | AST the términos superficiales
+-- | AST the términos superficiales.
+--   Los ligadores se agrupan en multibinders: @(x y z : τ)@ se representa
+--   como @([x,y,z], τ)@. Un ligador simple @(x : τ)@ es el caso @([x], τ)@.
 data STm info ty var =
     SV info var
   | SConst info Const
-  | SLam info (var, ty) (STm info ty var)
+  | SLam info [([var], ty)] (STm info ty var)
   | SApp info (STm info ty var) (STm info ty var)
-  | SPrint info String (STm info ty var)
+  | SPrint info String (Maybe (STm info ty var))
+    -- ^ 'Nothing' si el print no está aplicado: @print "msg"@ (se η-expande al elaborar)
   | SBinaryOp info BinaryOp (STm info ty var) (STm info ty var)
-  | SFix info (var, ty) (var, ty) (STm info ty var)
+  | SFix info (var, ty) [([var], ty)] (STm info ty var)
   | SIfZ info (STm info ty var) (STm info ty var) (STm info ty var)
-  | SLet info (var, ty) (STm info ty var) (STm info ty var)
+  | SLet info Bool (var, ty) [([var], ty)] (STm info ty var) (STm info ty var)
+    -- ^ @SLet i rec (f, τ) binders def cuerpo@. El Bool indica si es @let rec@.
+    --   Si @binders@ no es vacío, τ es el tipo de *retorno*: @let f (x:σ) : τ = def in cuerpo@.
   deriving (Show, Functor)
 
 -- | AST de Tipos
@@ -52,10 +57,23 @@ newtype Const = CNat Int
 data BinaryOp = Add | Sub
   deriving Show
 
+-- | Declaraciones superficiales. A diferencia de 'Decl' guardan si la
+--   declaración es recursiva, la lista de binders y el tipo de retorno declarado.
+data SDecl = SDecl
+  { sdeclPos     :: Pos
+  , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
+  , sdeclName    :: Name
+  , sdeclBinders :: [([Name], Ty)]   -- ^ multibinders (vacío si no es una función)
+  , sdeclTy      :: Ty               -- ^ tipo de retorno declarado
+  , sdeclBody    :: STerm
+  }
+  deriving Show
+
 -- | tipo de datos de declaraciones, parametrizado por el tipo del cuerpo de la declaración
 data Decl a = Decl
   { declPos  :: Pos
   , declName :: Name
+  , declTy   :: Ty
   , declBody :: a
   }
   deriving (Show, Functor)
