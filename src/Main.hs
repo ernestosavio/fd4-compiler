@@ -23,7 +23,7 @@ import Global
 import Errors
 import Lang
 import Parse ( P, program, runP )
-import Elab ( elab )
+import Elab ( elabDecl )
 import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
@@ -63,7 +63,7 @@ runOrFail c m = do
     Right v -> return v
 
 
-loadFile ::  MonadFD4 m => FilePath -> m [Decl STerm]
+loadFile ::  MonadFD4 m => FilePath -> m [SDecl]
 loadFile f = do
     let filename = reverse(dropWhile isSpace (reverse f))
     x <- liftIO $ catch (readFile filename)
@@ -83,11 +83,11 @@ parseIO filename p x = case runP p x filename of
                   Right r -> return r
 
 evalDecl :: MonadFD4 m => Decl TTerm -> m (Decl TTerm)
-evalDecl (Decl p x e) = do
+evalDecl (Decl p x ty e) = do
     e' <- eval e
-    return (Decl p x e')
+    return (Decl p x ty e')
 
-handleDecl ::  MonadFD4 m => Decl STerm -> m ()
+handleDecl ::  MonadFD4 m => SDecl -> m ()
 handleDecl d = do
         m <- getMode
         case m of
@@ -102,5 +102,5 @@ handleDecl d = do
               addDecl ed
 
       where
-        typecheckDecl :: MonadFD4 m => Decl STerm -> m (Decl TTerm)
-        typecheckDecl (Decl p x t) = tcDecl (Decl p x (elab t))
+        typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
+        typecheckDecl sd = elabDecl sd >>= tcDecl

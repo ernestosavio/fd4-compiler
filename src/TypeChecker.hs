@@ -102,15 +102,16 @@ domCod tt = case getTy tt of
     FunTy d c -> return (d, c)
     _         -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (getTy tt)
 
--- | 'tcDecl' chequea el tipo de una declaración
+-- | 'tcDecl' chequea el tipo de una declaración contra el tipo declarado
 -- y la agrega al entorno de tipado de declaraciones globales
 tcDecl :: MonadFD4 m  => Decl Term -> m (Decl TTerm)
-tcDecl (Decl p n t) = do
+tcDecl (Decl p n ty t) = do
     --chequear si el nombre ya está declarado
     mty <- lookupTy n
     case mty of
-        Nothing -> do  --no está declarado 
+        Nothing -> do  --no está declarado
                   s <- get
-                  tt <- tc t (tyEnv s)                 
-                  return (Decl p n tt)
+                  tt <- tc t (tyEnv s)
+                  _ <- expect ty tt
+                  return (Decl p n ty tt)
         Just _  -> failPosFD4 p $ n ++" ya está declarado"

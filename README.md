@@ -9,7 +9,7 @@ Para compilar el compilador pueden ejecutar `make build`; o directamente, `cabal
 
 Para correr el compilador, deberán ejecutar:
 ```code
-cabal run -- compiladores2026 tests/ok/00-basicos/101-print.fd4
+cabal run -- compiladores2026 tests/ok/10-sugar/101-print.fd4
 ```
 
 Por defecto, el compilador ejecutará en modo "evaluador", es decir, computando el valor esperado del programa y mostrando
@@ -19,7 +19,7 @@ Durante el cuatrimestre, iremos agregando nuevas opciones de compilación que id
 pueden correr el compilador en modo "chequeo de tipos" de la siguiente forma:
 
 ```code
-cabal run -- compiladores2026 -t tests/ok/00-basicos/101-print.fd4
+cabal run -- compiladores2026 -t tests/ok/10-sugar/101-print.fd4
 ```
 Esta bandera le indica al compilador que **solamente** corra el *typechecker* del compilador, y luego
 imprime el programa que se pasó como argumento utilizando el módulo de *pretty-printing*.
@@ -39,12 +39,12 @@ compilador. Pueden hacerlo llamando a `cabal build`. Luego, bastará con llamar 
 ```code
 make test
 
-OK	EVAL	tests/ok/00-basicos/000-basico.fd4
-OK	EVAL	tests/ok/00-basicos/001-print.fd4
-OK	EVAL	tests/ok/00-basicos/100-orden-print.fd4
-OK	EVAL	tests/ok/00-basicos/101-print.fd4
-OK	EVAL	tests/ok/00-basicos/200-seq.fd4
-OK	EVAL	tests/ok/00-basicos/300-fun.fd4
+OK	EVAL	tests/ok/10-sugar/000-basico.fd4
+OK	EVAL	tests/ok/10-sugar/001-print.fd4
+OK	EVAL	tests/ok/10-sugar/100-letfun.fd4
+OK	EVAL	tests/ok/10-sugar/101-print.fd4
+OK	EVAL	tests/ok/10-sugar/200-seq.fd4
+OK	EVAL	tests/ok/10-sugar/300-fun.fd4
 ---------------------------------
              Todo OK             
 ---------------------------------
@@ -66,20 +66,15 @@ Para cambiar los tests que queremos que se corran deberemos realizar un pequeño
 `testing.mk`. Verán en las primeras líneas del mismo declarados distintos directorios que contienen
 tests (algunos comentados):
 
-- `00-basicos`: Estos tests iniciales funcionan principalmente a modo de ejemplo. Son aquellos que podrán
-ejecutar con el compilador en el estado que lo reciben, previo a las modificaciones del lenguaje que les
-iremos solicitando.
-- `10-sugar`: Esta es la carpeta "principal", o con la mayor cantidad de tests. Los tests aquí presentes
-deberían ejecutarse luego de la etapa en donde le agregamos azúcar sintáctico a los términos de FD4. Una
-vez que nuestro compilador esté preparado para correr estos tests, no será necesario seguir corriendo los
-básicos.
+- `10-sugar`: Esta es la carpeta "principal", o con la mayor cantidad de tests. Ejercitan el lenguaje FD4
+con su azúcar sintáctico (que el compilador ya trae implementado; ver el apunte de azúcar sintáctico),
+incluyendo los *multibinders*: `(x y z : Nat)` como abreviatura de `(x:Nat) (y:Nat) (z:Nat)`.
 - `20-tysym`: Contiene algunos tests complementarios que deberían ser aceptados luego de agregar sinónimos
-de tipos en el compilador.
+de tipos en el compilador (ejercicio opcional).
 
 Durante el desarrollo, podrán comentar y descomentar las primeras línas del archivo `testing.mk` para elegir
-qué conjunto de tests correr. Es de esperar que al principio corran solamente los que se encuentran en `00-basicos`,
-y que luego de las primeras prácticas comenten esa carpeta y solo sigan corriendo los que se encuentran en `10-sugar`
-y `20-tysym`.
+qué conjunto de tests correr. A medida que avancen con las prácticas se irán habilitando nuevas familias de
+tests (y nuevas banderas del compilador).
 
 
 ## Entorno interactivo con GHCi

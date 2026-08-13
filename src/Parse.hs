@@ -96,12 +96,14 @@ typeP = try (do
 const :: P Const
 const = CNat <$> num
 
+-- El argumento es opcional: un @print "msg"@ sin aplicar es azúcar para
+-- @fun (x:Nat) -> print "msg" x@ (se η-expande en la elaboración).
 printOp :: P STerm
 printOp = do
   i <- getPos
   reserved "print"
   str <- option "" stringLiteral
-  a <- atom
+  a <- optionMaybe atom
   return (SPrint i str a)
 
 binary :: String -> BinaryOp -> Assoc -> Operator String () Identity STerm
@@ -127,13 +129,25 @@ binding = do v <- var
              ty <- typeP
              return (v, ty)
 
+-- parsea un multibinder entre paréntesis: (x y z : tipo)
+multibinding :: P ([Name], Ty)
+multibinding = parens $
+  do vs <- many1 var
+     reservedOp ":"
+     ty <- typeP
+     return (vs, ty)
+
+-- parsea una lista (posiblemente vacía) de multibinders
+binders :: P [([Name], Ty)]
+binders = many multibinding
+
 lam :: P STerm
 lam = do i <- getPos
          reserved "fun"
-         (v,ty) <- parens binding
+         bs <- many1 multibinding
          reservedOp "->"
          t <- expr
-         return (SLam i (v,ty) t)
+         return (SLam i bs t)
 
 -- Nota el parser app también parsea un solo atom.
 app :: P STerm
@@ -156,38 +170,57 @@ fix :: P STerm
 fix = do i <- getPos
          reserved "fix"
          (f, fty) <- parens binding
-         (x, xty) <- parens binding
+         bs <- many1 multibinding
          reservedOp "->"
          t <- expr
-         return (SFix i (f,fty) (x,xty) t)
+         return (SFix i (f,fty) bs t)
+
+-- Parsea la "cabeza" de un let (término o declaración):
+-- el flag rec, el nombre con su tipo, y los binders si es una función.
+--   let (x : τ) = ...            (forma núcleo)
+--   let [rec] x : τ = ...
+--   let [rec] f (x y : σ) (z : σ') : τ = ...
+letHead :: P (Bool, (Name, Ty), [([Name], Ty)])
+letHead = do
+  isRec <- option False (True <$ reserved "rec")
+  core isRec <|> sugared isRec
+  where
+    core isRec = do (v, ty) <- parens binding
+                    return (isRec, (v, ty), [])
+    sugared isRec = do v <- var
+                       bs <- binders
+                       reservedOp ":"
+                       ty <- typeP
+                       return (isRec, (v, ty), bs)
 
 letexp :: P STerm
 letexp = do
   i <- getPos
   reserved "let"
-  (v,ty) <- parens binding
-  reservedOp "="  
+  (isRec, vty, bs) <- letHead
+  reservedOp "="
   def <- expr
   reserved "in"
   body <- expr
-  return (SLet i (v,ty) def body)
+  return (SLet i isRec vty bs def body)
 
 -- | Parser de términos
 tm :: P STerm
 tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp
 
--- | Parser de declaraciones
-decl :: P (Decl STerm)
-decl = do 
+-- | Parser de declaraciones. El tipo declarado es obligatorio:
+-- no se aceptan declaraciones sin tipo (@let x = t@).
+decl :: P SDecl
+decl = do
      i <- getPos
      reserved "let"
-     v <- var
+     (isRec, (v, ty), bs) <- letHead
      reservedOp "="
      t <- expr
-     return (Decl i v t)
+     return (SDecl i isRec v bs ty t)
 
--- | Parser de programas (listas de declaraciones) 
-program :: P [Decl STerm]
+-- | Parser de programas (listas de declaraciones)
+program :: P [SDecl]
 program = many decl
 
 -- Corre un parser, chequeando que se pueda consumir toda la entrada
