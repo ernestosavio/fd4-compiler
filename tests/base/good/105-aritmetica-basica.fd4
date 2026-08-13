@@ -1,7 +1,5 @@
 # Aritmética directa con salida: suma, resta, y el borde de la resta
-# truncada con minuendo cero (0 - 5 = 0). Traído de priv/curso-2026.
-# Ojo: priv usa `let _` repetido para descartar; nuestra base rechaza
-# redeclarar `_`, así que acá van nombres distintos.
+# truncada con minuendo cero (0 - 5 = 0).
 
 let r1 : Nat = print "2+3 = " (2 + 3)
 let r2 : Nat = print "10-4 = " (10 - 4)

@@ -23,7 +23,7 @@ module Lang where
 import           Common                         ( Pos )
 import           Data.List.Extra                ( nubSort )
 
--- | AST the términos superficiales.
+-- | AST de términos superficiales.
 --   Los ligadores se agrupan en multibinders: @(x y z : τ)@ se representa
 --   como @([x,y,z], τ)@. Un ligador simple @(x : τ)@ es el caso @([x], τ)@.
 data STm info ty var =

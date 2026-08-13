@@ -25,5 +25,5 @@ que los tests chicos no alcanzan.
 ## `fail/`
 
 Programas que el compilador debe **rechazar**: errores de tipo, formas
-inválidas del let rec, la anotación top-level obligatoria (regla 2026),
+inválidas del let rec, la anotación top-level obligatoria,
 variables no ligadas. Ninguno lleva `.out`.
