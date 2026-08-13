@@ -1,0 +1,4 @@
+# print con etiqueta y argumento: la salida por stdout es lo que comparan
+# todos los tests dorados, así que esto tiene que andar primero.
+
+let x : Nat = print "X = " 246

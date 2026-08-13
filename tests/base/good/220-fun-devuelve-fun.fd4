@@ -1,0 +1,6 @@
+# Función que devuelve una función: f 10 20 aplica en dos pasos.
+# Evita: elaborar mal el tipo de retorno funcional de un letfun.
+
+let f (x : Nat) : Nat -> Nat = fun (y : Nat) -> x+y
+
+let test : Nat = f 10 20

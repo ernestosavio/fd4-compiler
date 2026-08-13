@@ -1,0 +1,11 @@
+# let interno cuyo cuerpo usa dos veces la variable ligada, dentro de otro let.
+# Evita: errores de apertura/cierre de índices (locally nameless) en lets anidados.
+
+let test (x:Nat) : Nat =
+  let y : Nat = (
+    let z:Nat = x+1 in
+    z+z )
+  in
+  y+y
+
+let _ : Nat = print (test 100)

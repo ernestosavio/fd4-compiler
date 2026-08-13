@@ -1,0 +1,5 @@
+# let rec con multibinder (x y : Nat): el fix abstrae el primer argumento y
+# una lambda el resto; la llamada recursiva usa ambos.
+
+let rec add (x y : Nat) : Nat = ifz x then y else 1 + (add (x-1) y)
+let a : Nat = print "add: " (add 3 4)

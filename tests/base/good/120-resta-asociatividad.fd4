@@ -1,0 +1,7 @@
+# Asociatividad a izquierda de la resta en la sintaxis azucarada:
+# 10 - 3 - 2 = (10 - 3) - 2 = 5 (y no 10 - (3 - 2) = 9).
+
+let y : Nat = 10 - 3 - 2
+let z : Nat = let w : Nat = 2 in w + y
+let g : Nat -> Nat = fun (x : Nat) -> x + z
+let r : Nat = print "g 1 = " (g 1)

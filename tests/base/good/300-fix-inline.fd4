@@ -1,0 +1,5 @@
+# fix escrito inline con todas sus anotaciones, sin el azúcar de let rec.
+
+let mul : Nat -> Nat -> Nat = fix (mult: Nat -> Nat -> Nat) (x: Nat) -> fun (y:Nat) -> ifz y then 0 else x + (mult x (y -1))
+
+let res : Nat = print "res = " (mul 3 2)

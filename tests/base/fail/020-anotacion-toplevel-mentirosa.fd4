@@ -1,0 +1,7 @@
+# La anotación de un let top-level no recursivo debe chequearse contra la
+# definición: acá x se anota Nat pero se define como función. Surgió de una
+# entrega 2025 en la que elabDecl descartaba la anotación y este programa
+# mal tipado se aceptaba (e imprimía z = 5) en silencio.
+
+let x : Nat = fun (y : Nat) -> y
+let z : Nat = print "z = " (x 5)

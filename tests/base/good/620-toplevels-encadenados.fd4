@@ -1,0 +1,9 @@
+# Globals que se refieren a globals anteriores, con efectos que delatan el
+# orden, y una función que sombrea a uno de ellos. Cubre en el lenguaje base
+# lo que bytecode/good/toplevels-shadowing ejercita en esa entrega.
+
+let a : Nat = print "a = " 2
+let b : Nat = print "b = " (a + 3)
+let c : Nat = print "c = " (a + b)
+let f (a : Nat) : Nat = a + c
+let r : Nat = print "f 1 = " (f 1)

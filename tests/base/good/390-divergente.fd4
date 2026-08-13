@@ -1,0 +1,16 @@
+# Programa que NO termina: un fix que se llama a sí mismo sin decrecer.
+#
+# Por qué existe: documenta que el lenguaje permite escribir divergencia y
+# que ninguna etapa estática (elaboración, typechecking) debe intentar
+# evaluar términos. Con optimizaciones, dead code elimination podría llegar
+# a eliminar el cómputo de `ret` (nadie lo usa) y hacer que el programa
+# termine: si eso pasa, es una decisión de diseño a discutir, no un bug.
+#
+# Cómo se corre: NO se corre. Está en EXCLUIDOS en testing.mk porque bajo
+# --eval diverge y colgaría la suite. Sirve además como ejemplo del formato
+# de comentario que esperamos en cada test: qué es, por qué existe y
+# cualquier particularidad de cómo se ejecuta.
+
+let f : Nat -> Nat = fix (inf: Nat -> Nat) (x:Nat) -> inf x
+
+let ret : Nat = f 0

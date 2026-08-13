@@ -1,0 +1,4 @@
+# fix con multibinder usado inline como expresión y aplicado en el momento.
+
+let s : Nat = (fix (add : Nat -> Nat -> Nat) (x y : Nat) -> ifz x then y else 1 + (add (x-1) y)) 3 4
+let r : Nat = print "s = " s

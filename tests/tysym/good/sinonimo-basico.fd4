@@ -1,0 +1,5 @@
+# Sinónimo directo de Nat usado en una anotación.
+
+type Mynat = Nat
+
+let x : Mynat = 20

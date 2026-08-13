@@ -1,0 +1,4 @@
+# Regla 2026: las declaraciones top-level llevan tipo obligatorio.
+# `let x = 5` sin anotación debe ser rechazado.
+
+let x = 5

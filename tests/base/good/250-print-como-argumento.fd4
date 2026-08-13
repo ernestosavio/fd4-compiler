@@ -1,0 +1,6 @@
+# print parcialmente aplicado (print "...") pasado como argumento funcional.
+# Evita: tratar print como forma sintáctica que exige sus dos argumentos.
+
+let f(g: Nat -> Nat) : Nat = g 10
+
+let res : Nat = f (print "res = ")

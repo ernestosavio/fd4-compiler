@@ -1,0 +1,4 @@
+# El escrutinio del ifz debe ser Nat; una función debe ser rechazada.
+
+let f (x : Nat) : Nat = x
+let y : Nat = ifz f then 0 else 1

@@ -1,0 +1,7 @@
+# let cuyo valor es un fix con nombre interno distinto al del let (a vs h):
+# la elaboración debe ligar h a la propia función. En el piloto de corrección
+# 2025 este patrón destapó un resugarado mal ligado; acá fijamos al menos que
+# elabore y evalúe bien.
+
+let a : Nat -> Nat = fix (h : Nat -> Nat) (x : Nat) -> ifz x then 0 else h (x - 1)
+let d : Nat = a 3

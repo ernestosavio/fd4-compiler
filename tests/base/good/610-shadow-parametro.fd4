@@ -1,0 +1,5 @@
+# Un parámetro que sombrea a un global: adentro de f vale el parámetro.
+
+let x : Nat = 5
+let f (x : Nat) : Nat = x + 1
+let r : Nat = print "f 10 = " (f 10)

@@ -1,0 +1,6 @@
+# letfun y let rec internos con multibinders, combinados en una expresión.
+
+let r : Nat =
+  let f (x y : Nat) : Nat = x - y in
+  let rec g (a : Nat) (b : Nat) : Nat = ifz a then b else g (a-1) (b+2) in
+  print "r = " (f 10 3 + g 3 0)

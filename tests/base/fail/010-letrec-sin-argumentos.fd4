@@ -1,0 +1,5 @@
+# let rec sin argumentos no es una forma válida: debe rechazarse con un
+# error razonable (mensaje y posición), no con un crash de Haskell.
+
+let rec f : Nat = 5
+let r : Nat = f

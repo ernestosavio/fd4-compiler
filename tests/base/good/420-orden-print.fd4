@@ -1,0 +1,15 @@
+# Orden de los efectos: prints anidados (el argumento se imprime antes que
+# la etiqueta externa) y lets internos en secuencia.
+# Par con 425-orden-print-variante: mismo programa con otra azúcar.
+
+let orden_de_impresion : Nat = print "uno! " (print "dos! " 3)
+
+let f : Nat -> Nat = fun (x:Nat) ->
+	ifz x
+	then print "uno! " 1
+	else print "dos! " 2
+
+let test : Nat =
+	let (a : Nat) = f 0 in
+	let (b : Nat) = f 1 in
+	0

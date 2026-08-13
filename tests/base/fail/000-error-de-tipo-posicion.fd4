@@ -1,0 +1,9 @@
+# Error de tipo adentro de una función azucarada: f x es una aplicación
+# parcial (función) donde se espera Nat. La posición reportada debe
+# sobrevivir al desugaring y apuntar al cuerpo real, no a (0,0).
+# check_err solo exige el rechazo; el texto del mensaje es de cada equipo.
+
+let a : Nat = 1
+let rec f (x y : Nat) : Nat =
+  f x
+let r : Nat = f 1 2

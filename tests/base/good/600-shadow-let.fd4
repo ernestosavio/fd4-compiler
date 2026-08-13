@@ -1,0 +1,9 @@
+# Shadowing: lets internos que redefinen x usando la x anterior.
+# Evita: capturas incorrectas al abrir/cerrar binders con el mismo nombre.
+
+let f (x:Nat) : Nat =
+  let x : Nat = x+1+2 in
+  let x : Nat = x in
+  x
+
+let _ : Nat = print "" (f 17)
