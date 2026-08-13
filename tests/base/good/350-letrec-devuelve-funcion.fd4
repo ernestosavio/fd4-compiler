@@ -1,7 +1,6 @@
 # let rec de retorno funcional: un solo binder y el segundo argumento como
 # lambda explícita en el cuerpo (camino de elaboración distinto al del
 # multibinder (x y : Nat)). pow2 suma dos llamadas recursivas.
-# Traído de priv/curso-2026.
 
 let rec suma (n : Nat) : Nat -> Nat = fun (m : Nat) ->
   ifz n then m else suma (n - 1) (m + 1)
