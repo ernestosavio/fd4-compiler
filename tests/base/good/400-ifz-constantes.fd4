@@ -1,0 +1,7 @@
+# ifz con escrutinio constante: 0 toma la rama then, cualquier otro la else.
+
+let uno : Nat = ifz 0 then 1 else 2
+let dos : Nat = ifz 1 then 1 else 2
+
+let tre : Nat = print "uno=" uno
+let cua : Nat = print "dos=" dos

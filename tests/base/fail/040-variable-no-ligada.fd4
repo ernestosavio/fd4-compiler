@@ -1,0 +1,4 @@
+# Usar un nombre nunca declarado debe reportar un error con posición,
+# no un crash ni un término mal formado que explote después.
+
+let y : Nat = x + 1

@@ -1,0 +1,6 @@
+# Los operandos de la suma se evalúan de izquierda a derecha: los prints
+# deben salir en orden 1, 2, 3, 4.
+
+let _ : Nat =
+  (print "uno" 1 + print "dos" 2) +
+  (print "tre" 3 + print "cua" 4)

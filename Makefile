@@ -25,7 +25,7 @@ vm:
 	$(MAKE) -C vm
 
 clean:
-	find tests/ok/ \( -name "*.actual*" -o -name "*.bc" -o -name "*.check*" -o -name "*.c" -o -name "*.bin" \) -exec rm {} \;
+	find tests/ \( -name "*.actual*" -o -name "*.bc" -o -name "*.check*" -o -name "*.c" -o -name "*.bin" \) -exec rm {} \;
 	@echo "Se eliminaron los archivos complementarios de test."
 
 .PHONY: vm

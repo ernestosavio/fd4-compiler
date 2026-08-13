@@ -1,7 +1,42 @@
-TESTDIRS += tests/ok/10-sugar
-# TESTDIRS += tests/ok/20-tysym
+# Reglas de test del compilador FD4 (Compiladores 2026, FCEIA-UNR).
+#
+# Los tests viven en tests/<entrega>/{good,fail}:
+#   good/  programas correctos: su salida se compara contra el .fd4.out dorado
+#   fail/  programas inválidos: el compilador DEBE rechazarlos (exit != 0)
+# Ver tests/README.md para las convenciones.
+#
+# Uso:
+#   make test                                                # lo activo abajo
+#   make -f testing.mk TESTDIRS="tests/base tests/tysym" test_all
+#   make -f testing.mk BACKENDS="eval cek" test_all
+#   make -f testing.mk tests/base/good/920-gcd.fd4.accept    # aceptar UN .out
+#
+# Al completar una entrega, descomentar su carpeta en TESTDIRS y, si
+# corresponde, su backend en BACKENDS. Ambas variables se pueden pisar desde
+# la línea de comandos (y es lo que hará el CI).
 
-TESTS	:= $(shell find $(TESTDIRS) -name '*.fd4' -type f | sort)
+# ── Entregas activas ────────────────────────────────────────────────────────
+TESTDIRS ?= tests/base
+# TESTDIRS += tests/tysym                # sinónimos de tipos (opcional)
+# TESTDIRS += tests/optimizacion         # optimizaciones (extra)
+# TESTDIRS += tests/bytecode             # compilación a bytecode
+# TESTDIRS += tests/closure-conversion   # closure conversion / backend C
+
+# ── Backends a chequear sobre los good/ de las entregas activas ─────────────
+BACKENDS ?= eval
+# BACKENDS += cek        # máquina CEK               (--cek)
+# BACKENDS += bc         # bytecode + VM en C (macc) (--bytecompile)
+# BACKENDS += bc_h       # bytecode + VM en Haskell  (--runVM)
+# BACKENDS += eval_opt   # eval con optimizaciones   (--eval --optimize)
+# BACKENDS += opt        # salida optimizada contra .opt_out
+# BACKENDS += cc         # backend C (requiere gcc y libgc)
+
+GOOD := $(shell find $(patsubst %,%/good,$(TESTDIRS)) -name '*.fd4' -type f 2>/dev/null | sort)
+FAIL := $(shell find $(patsubst %,%/fail,$(TESTDIRS)) -name '*.fd4' -type f 2>/dev/null | sort)
+
+# Tests que no pueden correr (el porqué está comentado en cada archivo).
+EXCLUIDOS := tests/base/good/390-divergente.fd4
+GOOD := $(filter-out $(EXCLUIDOS),$(GOOD))
 
 # Buscamos el ejecutable que genera cabal porque correr esto es más rápido
 # que correr 'cabal run'. También nos sirve para marcar la dependencia, y
@@ -13,18 +48,10 @@ CFLAGS := -lgc
 
 EXTRAFLAGS	:=
 
-# Las reglas a chequear. Se puede deshabilitar toda una familia de tests
-# comentando una de estas líneas.
-CHECK	+= $(patsubst %,%.check_eval,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_cek,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_bc_h,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_bc,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_eval_opt,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_opt,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_cc,$(TESTS))
-
-# Ejemplo: así se puede apagar un test en particular.
-CHECK	:= $(filter-out tests/ok/10-sugar/401-inf.%,$(CHECK))
+# Las reglas a chequear: cada backend activo sobre los good/, y el rechazo
+# de los fail/.
+CHECK	:= $(foreach b,$(BACKENDS),$(patsubst %,%.check_$(b),$(GOOD)))
+CHECK	+= $(patsubst %,%.check_err,$(FAIL))
 
 # Esta regla corre todos los tests (por sus dependencias) y luego
 # imprime un mensaje.
@@ -46,30 +73,39 @@ endif
 # real del evaluador hacia los .out que contienen la salida esperada.
 #
 # Si no existen los archivos, los crea, así que esto puede usarse para
-# agregar un nuevo test.
+# agregar un nuevo test. Para aceptar UN test (recomendado):
+#   make -f testing.mk tests/base/good/920-gcd.fd4.accept
 #
 # La _única_ salida que se acepta es la del --eval. Todos los demás
 # evaluadores/backends deben coincidir.
-accept: $(patsubst %,%.accept,$(TESTS))
+accept: $(patsubst %,%.accept,$(GOOD))
 
 # La otra salida esperada es la de las optimizaciones.
-# accept: $(patsubst %,%.accept_opt,$(TESTS))
+# accept: $(patsubst %,%.accept_opt,$(GOOD))
 
 %.accept: %.actual_out_eval
 	@echo "ACCEPT	$(patsubst %.accept,%,$@)"
 	$(Q)cp $< $(patsubst %.actual_out_eval,%.out,$<)
 
-# Generar salida con el evaluador naive.
+# ── Programas inválidos (fail/) ─────────────────────────────────────────────
+# El programa debe ser rechazado: --typecheck con exit != 0 (no se compara
+# el mensaje, que es de cada equipo; sí conviene que sea un error con
+# posición y no un crash de Haskell).
+%.check_err: % $(EXE)
+	$(Q)! $(EXE) $(EXTRAFLAGS) --typecheck $< >/dev/null 2>&1
+	$(Q)touch $@
+	@echo "OK	ERR	$(patsubst %.check_err,%,$@)"
+
+# ── Evaluador naive ──────────────────────────────────────────────────────────
 %.actual_out_eval: % $(EXE)
 	$(Q)$(EXE) $(EXTRAFLAGS) --eval $< > $@
 
-# Comparar salida naive con esperada.
 %.check_eval: %.out %.actual_out_eval
 	$(Q)diff -u $^
 	$(Q)touch $@
 	@echo "OK	EVAL	$(patsubst %.out,%,$<)"
 
-# Idem CEK
+# ── Máquina CEK ──────────────────────────────────────────────────────────────
 %.actual_out_cek: % $(EXE)
 	$(Q)$(EXE) $(EXTRAFLAGS) --cek $< > $@
 
@@ -78,9 +114,8 @@ accept: $(patsubst %,%.accept,$(TESTS))
 	$(Q)touch $@
 	@echo "OK	CEK	$(patsubst %.out,%,$<)"
 
-
-# Bytecode. Primero la regla para generar el bytecode, no se chequea
-# nada.
+# ── Bytecode ─────────────────────────────────────────────────────────────────
+# Primero la regla para generar el bytecode, no se chequea nada.
 %.bc: %.fd4 $(EXE)
 	$(Q)$(EXE) $(EXTRAFLAGS) --bytecompile $< >/dev/null
 
@@ -103,6 +138,7 @@ accept: $(patsubst %,%.accept,$(TESTS))
 	$(Q)touch $@
 	@echo "OK	bc H	$(patsubst %.out,%,$<)"
 
+# ── Optimizaciones ───────────────────────────────────────────────────────────
 # Chequear optimizaciones. No se corre nada, sólo se compara
 # la salida de --typecheck --optimize respecto a la esperada
 # (guardada en un archivo)
@@ -119,7 +155,6 @@ accept: $(patsubst %,%.accept,$(TESTS))
 
 # Evaluar código optimizado, sólo vía eval, se supone que debe ser
 # suficiente.
-
 %.actual_out_eval_opt: % $(EXE)
 	$(Q)$(EXE) $(EXTRAFLAGS) --eval --optimize $< > $@
 
@@ -128,7 +163,7 @@ accept: $(patsubst %,%.accept,$(TESTS))
 	$(Q)touch $@
 	@echo "OK	EVALOPT	$(patsubst %.out,%,$<)"
 
-
+# ── Backend C ────────────────────────────────────────────────────────────────
 # Generamos el código en C, no se chequea nada.
 %.c: %.fd4 $(EXE)
 	$(Q)$(EXE) $(EXTRAFLAGS) --cc $< >/dev/null
@@ -145,14 +180,14 @@ accept: $(patsubst %,%.accept,$(TESTS))
 
 # Estas directivas indican que NO se borren los archivos intermedios,
 # así podemos examinarlos, particularmente cuando algo no anda.
-.SECONDARY: $(patsubst %,%.actual_out_eval,$(TESTS))
-.SECONDARY: $(patsubst %,%.actual_out_cek,$(TESTS))
-.SECONDARY: $(patsubst %,%.actual_out_bc,$(TESTS))
-.SECONDARY: $(patsubst %,%.actual_out_bc_h,$(TESTS))
-.SECONDARY: $(patsubst %,%.actual_out_eval_opt,$(TESTS))
-.SECONDARY: $(patsubst %,%.actual_opt_out,$(TESTS))
-.SECONDARY: $(patsubst %,%.actual_out_cc,$(TESTS))
-.SECONDARY: $(patsubst %.fd4,%.bc,$(TESTS))
-.SECONDARY: $(patsubst %.fd4,%.c,$(TESTS))
+.SECONDARY: $(patsubst %,%.actual_out_eval,$(GOOD))
+.SECONDARY: $(patsubst %,%.actual_out_cek,$(GOOD))
+.SECONDARY: $(patsubst %,%.actual_out_bc,$(GOOD))
+.SECONDARY: $(patsubst %,%.actual_out_bc_h,$(GOOD))
+.SECONDARY: $(patsubst %,%.actual_out_eval_opt,$(GOOD))
+.SECONDARY: $(patsubst %,%.actual_opt_out,$(GOOD))
+.SECONDARY: $(patsubst %,%.actual_out_cc,$(GOOD))
+.SECONDARY: $(patsubst %.fd4,%.bc,$(GOOD))
+.SECONDARY: $(patsubst %.fd4,%.c,$(GOOD))
 
 .PHONY: test_all accept

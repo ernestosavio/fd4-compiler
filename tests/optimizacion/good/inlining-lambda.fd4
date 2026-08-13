@@ -1,0 +1,8 @@
+# Aplicación de lambda inline con argumentos constantes: candidato directo a
+# beta-reducción/inlining. Como todos los tests de esta carpeta, el .out es
+# la semántica de referencia: optimizado o no, el resultado no puede cambiar.
+
+let test (x:Nat) : Nat =
+  1 + (fun (y : Nat) (z : Nat) -> y-z) 3 2
+
+let res : Nat = print (test 100)

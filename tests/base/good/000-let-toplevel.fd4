@@ -1,0 +1,4 @@
+# Declaración top-level mínima, con la anotación de tipo obligatoria.
+# El caso más chico que ejercita parser, elaboración y typechecker.
+
+let x : Nat = 123

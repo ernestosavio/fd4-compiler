@@ -1,0 +1,34 @@
+# Stress: cientos de lets anidados triviales y un loop de 100 vueltas con print.
+# Evita: complejidad no lineal en elaboración/sustitución.
+# Ojo: el pretty printer actual no maneja bien este archivo (--typecheck se
+# cuelga); el test corre solo bajo --eval.
+
+let f (x:Nat) : Nat =
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in let x : Nat = x in
+    x
+
+let rec loop (n:Nat) : Nat =
+    let _:Nat = print "vuelta " n in
+     ifz n then 0 else f (loop (n-1))
+
+let main : Nat = print "" (loop 100)

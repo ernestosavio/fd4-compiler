@@ -1,0 +1,15 @@
+# Programa completo: fibonacci lineal con dos acumuladores (O(n) pasos).
+# Cubre un let rec de TRES argumentos con recursión de cola, y los casos
+# borde fib(0) y fib(1). Complementa a 915-fibonacci (naive exponencial).
+# Traído de priv/curso-2026.
+
+let rec fib_aux (n : Nat) (a : Nat) (b : Nat) : Nat =
+  ifz n then a else fib_aux (n - 1) b (a + b)
+
+let fib (n : Nat) : Nat = fib_aux n 0 1
+
+let f0 : Nat = print "fib(0)  = " (fib 0)
+let f1 : Nat = print "fib(1)  = " (fib 1)
+let f5 : Nat = print "fib(5)  = " (fib 5)
+let f10 : Nat = print "fib(10) = " (fib 10)
+let f20 : Nat = print "fib(20) = " (fib 20)

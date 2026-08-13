@@ -1,0 +1,15 @@
+# El mismo programa que 420-orden-print escrito con otra azúcar (letfun en
+# vez de lambda, binders sin paréntesis).
+# Evita: que dos formas de escribir lo mismo evalúen distinto.
+
+let orden_de_impresion : Nat = print "uno! " (print "dos! " 3)
+
+let f (x:Nat) : Nat =
+	ifz x
+	then print "uno! " 1
+	else print "dos! " 2
+
+let test : Nat =
+	let a : Nat = f 0 in
+	let b : Nat = f 1 in
+	0

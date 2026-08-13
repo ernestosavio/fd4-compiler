@@ -1,0 +1,8 @@
+# Redeclarar un sinónimo de tipo debe ser rechazado (con posición), no pisar
+# en silencio la definición anterior. Surgió de una entrega 2025 donde se
+# aceptaba y el segundo `type N` pisaba al primero.
+
+type N = Nat
+let f (x : N) : Nat = x
+type N = Nat -> Nat
+let y : Nat = f 5

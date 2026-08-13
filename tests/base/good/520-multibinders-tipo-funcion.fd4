@@ -1,0 +1,5 @@
+# Multibinder cuyo tipo anotado es una función: (f g : Nat -> Nat).
+
+let compose (f g : Nat -> Nat) (x : Nat) : Nat = f (g x)
+let inc (x : Nat) : Nat = x + 1
+let b : Nat = print "compose: " (compose inc inc 5)

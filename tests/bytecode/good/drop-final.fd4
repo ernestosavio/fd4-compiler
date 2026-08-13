@@ -1,0 +1,5 @@
+# Para el opcional de bytecode de remover DROPs al final del código: el let
+# interno no usado genera código muerto al final del main.
+
+let main : Nat = 
+    let doce: Nat = 12 in 12

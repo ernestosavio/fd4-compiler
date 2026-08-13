@@ -1,0 +1,4 @@
+# Azúcar de definición de función: let f (x:Nat) : Nat = ...
+# Sin salida: debe elaborar a lambda y tipar.
+
+let f (x:Nat) : Nat = x + 1

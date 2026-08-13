@@ -1,0 +1,7 @@
+# let interno sin usar y sin efectos: candidato a dead code elimination.
+
+let f (x:Nat) : Nat =
+  let y : Nat = x + 42 in
+  x+12
+
+let res : Nat = print (f 10)

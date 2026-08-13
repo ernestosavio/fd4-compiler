@@ -1,0 +1,6 @@
+# En una aplicación, la función se evalúa antes que el argumento
+# (call-by-value, de izquierda a derecha).
+
+let test : Nat =
+  (let x : Nat = print "asd" 123 in (fun (y:Nat) -> x+y))
+  (print "efg" 456)

@@ -1,0 +1,5 @@
+# Pasar una función donde se espera un Nat debe ser error de tipo.
+
+let f (x : Nat) : Nat = x + 1
+let g (x : Nat) : Nat = x
+let y : Nat = f g

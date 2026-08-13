@@ -1,0 +1,4 @@
+# Aplicar un Nat como si fuera una función debe ser error de tipo.
+
+let x : Nat = 5
+let y : Nat = x 3

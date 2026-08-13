@@ -1,0 +1,8 @@
+# Globals encadenados que se refieren entre sí, más una lambda que sombrea
+# a un global. Evita: cerrar mal las decls top-level al compilar a bytecode
+# (p. ej. si se cierran de a una, puede quedar x=y=Bound 0 en z).
+
+let x : Nat = print "x = " 1
+let y : Nat = print "y = " (x + x)
+let z : Nat = print "z = " (x + y)
+let w : Nat = (fun (x:Nat) -> 1+x) z

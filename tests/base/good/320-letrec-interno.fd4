@@ -1,0 +1,10 @@
+# let rec interno que captura una variable libre del contexto (x en el
+# cuerpo recursivo). Evita: perder la captura al desugarar el rec interno.
+
+let test (x:Nat) : Nat =
+  let rec f (y : Nat) : Nat =
+    ifz y then x else (1 + f (y-1))
+  in
+  f x
+
+let r : Nat = print (test 100)

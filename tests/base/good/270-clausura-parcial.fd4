@@ -1,0 +1,8 @@
+# Aplicación parcial: un global de dos argumentos aplicado a uno solo produce
+# una clausura reutilizable. Cubre en el lenguaje base lo que
+# closure-conversion/good/clausura-parcial-globales ejercita en esa entrega.
+
+let resta (x y : Nat) : Nat = x - y
+let de10 : Nat -> Nat = resta 10
+let a : Nat = print "de10 3 = " (de10 3)
+let b : Nat = print "de10 7 = " (de10 7)
