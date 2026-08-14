@@ -9,7 +9,7 @@ Para compilar el compilador pueden ejecutar `make build`; o directamente, `cabal
 
 Para correr el compilador, deberán ejecutar:
 ```code
-cabal run -- compiladores2026 tests/base/good/470-print-en-let.fd4
+cabal run -- compiladores2026 tests/base/good/310-print-en-let.fd4
 ```
 
 Por defecto, el compilador ejecutará en modo "evaluador", es decir, computando el valor esperado del programa y mostrando
@@ -19,7 +19,7 @@ Durante el cuatrimestre, iremos agregando nuevas opciones de compilación que id
 pueden correr el compilador en modo "chequeo de tipos" de la siguiente forma:
 
 ```code
-cabal run -- compiladores2026 -t tests/base/good/470-print-en-let.fd4
+cabal run -- compiladores2026 -t tests/base/good/310-print-en-let.fd4
 ```
 Esta bandera le indica al compilador que **solamente** corra el *typechecker* del compilador, y luego
 imprime el programa que se pasó como argumento utilizando el módulo de *pretty-printing*.
@@ -39,12 +39,12 @@ compilador. Pueden hacerlo llamando a `cabal build`. Luego, bastará con llamar 
 ```code
 make test
 
-OK	EVAL	tests/base/good/000-let-toplevel.fd4
-OK	EVAL	tests/base/good/010-print-basico.fd4
-OK	EVAL	tests/base/good/100-resta-truncada.fd4
+OK	EVAL	tests/base/good/001-let-toplevel.fd4
+OK	EVAL	tests/base/good/002-print-basico.fd4
+OK	EVAL	tests/base/good/004-resta-truncada.fd4
 ...
-OK	ERR	tests/base/fail/030-let-sin-anotacion.fd4
-OK	ERR	tests/base/fail/040-variable-no-ligada.fd4
+OK	ERR	tests/base/fail/004-let-sin-anotacion.fd4
+OK	ERR	tests/base/fail/005-variable-no-ligada.fd4
 ---------------------------------
              Todo OK             
 ---------------------------------
@@ -62,19 +62,18 @@ make test
 
 ```
 ### ¿Cómo elegir qué tests correr?
-Los tests están organizados por entrega en `tests/<entrega>/{good,fail}`: los `good/` son programas
-correctos cuya salida se compara contra un `.out` dorado, y los `fail/` son programas inválidos que el
-compilador debe rechazar. Las convenciones completas están en [tests/README.md](tests/README.md), y cada
-carpeta tiene un README con el propósito de sus tests.
+Los tests viven en `tests/<carpeta>/{good,fail}`: los `good/` son programas correctos cuya salida se
+compara contra un `.out` dorado, y los `fail/` son programas inválidos que el compilador debe rechazar.
+Casi todos están en `tests/base` y corren siempre; las carpetas separadas son solo para tests que
+requieren sintaxis que la base no parsea (como `tests/tysym`, del ejercicio opcional de sinónimos de
+tipos). Las convenciones completas están en [tests/README.md](tests/README.md).
 
 En las primeras líneas de `testing.mk` hay dos variables:
 
-- `TESTDIRS`: qué entregas correr. Al inicio, solo `tests/base` (el lenguaje FD4 con su azúcar
-sintáctico, que el compilador ya trae implementado). A medida que avancen las prácticas se van
-descomentando las demás (`tests/tysym` para el ejercicio opcional de sinónimos de tipos,
-`tests/bytecode`, etc.).
+- `TESTDIRS`: qué carpetas de tests correr. Al inicio, solo `tests/base`; una carpeta nueva se
+descomenta al implementar la extensión de sintaxis correspondiente.
 - `BACKENDS`: con qué evaluadores/backends verificar los tests (al inicio, solo `eval`; después se
-suman `cek`, `bc`, y demás banderas del compilador).
+suman `cek`, `bc`, y demás banderas del compilador a medida que avancen las prácticas).
 
 Ambas se pueden pisar desde la línea de comandos sin editar el archivo:
 

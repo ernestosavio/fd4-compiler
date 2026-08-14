@@ -1,4 +1,4 @@
-# El mismo programa que 430-lets-secuencia escrito con otra azúcar (letfun,
+# El mismo programa que 305-lets-secuencia escrito con otra azúcar (letfun,
 # binders sin paréntesis).
 
 let f (n:Nat) : Nat =

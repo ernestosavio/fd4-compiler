@@ -1,32 +1,35 @@
 # Tests
 
-Los tests están organizados **por entrega**, y cada entrega separa los
-programas que deben andar de los que deben ser rechazados:
-
 ```
 tests/
-├── base/                lenguaje base: sintaxis, tipado y evaluación
-├── tysym/               sinónimos de tipos (ejercicio opcional)
-├── optimizacion/        optimizaciones (extra)
-├── bytecode/            compilación a bytecode
-└── closure-conversion/  closure conversion / backend C
-    ├── good/            programas correctos, comparados contra su .fd4.out
-    └── fail/            programas inválidos: el compilador DEBE rechazarlos
+├── base/    todo lo que se escribe con la sintaxis base — corre SIEMPRE
+└── tysym/   sinónimos de tipos (ejercicio opcional) — sintaxis nueva: `type`
+    ├── good/  programas correctos, comparados contra su .fd4.out
+    └── fail/  programas inválidos: el compilador DEBE rechazarlos
 ```
 
-Las entregas se **activan** en `testing.mk` (variables `TESTDIRS` y
-`BACKENDS`) a medida que se implementan. Los tests de una entrega futura
-pueden pasar hoy con `--eval`, pero su razón de ser es la entrega a la que
-pertenecen; la cobertura del lenguaje base que también tocan está replicada
-con tests propios en `base/`.
+El criterio de separación es la **sintaxis**: una carpeta propia solo para
+tests que la base no puede ni parsear (hoy `tysym`; a futuro, extensiones
+como tuplas o inferencia de tipos). Todo lo demás vive en `base/`, incluidos
+los tests apuntados a módulos posteriores del compilador (optimizaciones,
+bytecode, closure conversion): como parsean y evalúan con la base, corren
+desde el día cero bajo `--eval`, y una regresión se ve cuando se introduce,
+no meses después en otra entrega. El rango de numeración indica a qué módulo
+apunta cada test (ver `base/README.md`).
+
+Qué se chequea se controla en `testing.mk`:
+
+- `TESTDIRS`: qué carpetas corren (se agrega una al implementar su sintaxis).
+- `BACKENDS`: con qué evaluadores/backends se verifica cada `good/` (se
+  agrega uno al completar la entrega correspondiente: `cek`, `bc`, `cc`...).
 
 ## Convenciones
 
-- Nombre: `NNN-descripcion.fd4`. El número ordena y agrupa por tema (ver el
-  README de cada carpeta); la descripción dice qué se testea.
+- Nombre: `NNN-descripcion.fd4`. La centena agrupa por tema (ver
+  `base/README.md`) y adentro se numera consecutivo desde x01, sin huecos.
 - **Todo test lleva un comentario** al principio: qué cubre, qué regresión
   evita y, si hace falta, cómo se corre. Ver
-  `base/good/390-divergente.fd4` como ejemplo del formato.
+  `base/good/207-divergente.fd4` como ejemplo del formato.
 - Los `good/` llevan un `.fd4.out` dorado con la salida esperada de
   `--eval`; todos los demás backends deben coincidir con ella.
 - Los `fail/` no llevan `.out`: solo se exige `--typecheck` con exit ≠ 0.
@@ -36,9 +39,9 @@ con tests propios en `base/`.
 ## Correr y aceptar
 
 ```sh
-make test                                        # entregas/backends activos
+make test                                        # carpetas/backends activos
 make -f testing.mk BACKENDS="eval cek" test_all  # elegir backends
-make -f testing.mk tests/base/good/920-gcd.fd4.accept   # regenerar UN .out
+make -f testing.mk tests/base/good/606-gcd.fd4.accept   # regenerar UN .out
 ```
 
 Para agregar un test: escribir el `.fd4` (con su comentario), correr el

@@ -1,6 +1,6 @@
 # Orden de los efectos: prints anidados (el argumento se imprime antes que
 # la etiqueta externa) y lets internos en secuencia.
-# Par con 425-orden-print-variante: mismo programa con otra azúcar.
+# Par con 304-orden-print-variante: mismo programa con otra azúcar.
 
 let orden_de_impresion : Nat = print "uno! " (print "dos! " 3)
 
