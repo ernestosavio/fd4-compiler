@@ -28,7 +28,7 @@ import Prettyprinter
     ( (<+>),
       annotate,
       defaultLayoutOptions,
-      layoutSmart,
+      layoutPretty,
       nest,
       sep,
       parens,
@@ -216,7 +216,7 @@ pp t = do
        return (render . t2doc False $ openAll fst (map declName gdecl) t)
 
 render :: Doc AnsiStyle -> String
-render = unpack . renderStrict . layoutSmart defaultLayoutOptions
+render = unpack . renderStrict . layoutPretty defaultLayoutOptions
 
 -- | Pretty printing de declaraciones
 ppDecl :: MonadFD4 m => Decl TTerm -> m String
