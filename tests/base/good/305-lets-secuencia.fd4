@@ -1,6 +1,6 @@
 # Cadena de lets internos con efectos: se ejecutan todos y en orden, incluso
 # los que no se usan. Evita: laziness accidental que saltee definiciones.
-# Par con 435-lets-secuencia-variante: mismo programa con otra azúcar.
+# Par con 306-lets-secuencia-variante: mismo programa con otra azúcar.
 
 let f : Nat -> Nat = fun (n:Nat) ->
   let (w:Nat) = 10 in

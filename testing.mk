@@ -1,6 +1,6 @@
 # Reglas de test del compilador FD4 (Compiladores 2026, FCEIA-UNR).
 #
-# Los tests viven en tests/<entrega>/{good,fail}:
+# Los tests viven en tests/<carpeta>/{good,fail}:
 #   good/  programas correctos: su salida se compara contra el .fd4.out dorado
 #   fail/  programas inválidos: el compilador DEBE rechazarlos (exit != 0)
 # Ver tests/README.md para las convenciones.
@@ -9,18 +9,17 @@
 #   make test                                                # lo activo abajo
 #   make -f testing.mk TESTDIRS="tests/base tests/tysym" test_all
 #   make -f testing.mk BACKENDS="eval cek" test_all
-#   make -f testing.mk tests/base/good/920-gcd.fd4.accept    # aceptar UN .out
+#   make -f testing.mk tests/base/good/606-gcd.fd4.accept    # aceptar UN .out
 #
-# Al completar una entrega, descomentar su carpeta en TESTDIRS y, si
-# corresponde, su backend en BACKENDS. Ambas variables se pueden pisar desde
-# la línea de comandos (y es lo que hará el CI).
+# Al completar una entrega se descomenta su backend en BACKENDS; TESTDIRS
+# solo suma carpetas cuando la extensión trae sintaxis nueva. Ambas variables
+# se pueden pisar desde la línea de comandos (y es lo que hará el CI).
 
-# ── Entregas activas ────────────────────────────────────────────────────────
+# ── Carpetas de tests activas ───────────────────────────────────────────────
+# tests/base corre siempre. Las demás carpetas contienen tests que usan
+# sintaxis que la base no parsea, y se activan al implementar esa extensión.
 TESTDIRS ?= tests/base
 # TESTDIRS += tests/tysym                # sinónimos de tipos (opcional)
-# TESTDIRS += tests/optimizacion         # optimizaciones (extra)
-# TESTDIRS += tests/bytecode             # compilación a bytecode
-# TESTDIRS += tests/closure-conversion   # closure conversion / backend C
 
 # ── Backends a chequear sobre los good/ de las entregas activas ─────────────
 BACKENDS ?= eval
@@ -35,7 +34,7 @@ GOOD := $(shell find $(patsubst %,%/good,$(TESTDIRS)) -name '*.fd4' -type f 2>/d
 FAIL := $(shell find $(patsubst %,%/fail,$(TESTDIRS)) -name '*.fd4' -type f 2>/dev/null | sort)
 
 # Tests que no pueden correr (el porqué está comentado en cada archivo).
-EXCLUIDOS := tests/base/good/390-divergente.fd4
+EXCLUIDOS := tests/base/good/207-divergente.fd4
 GOOD := $(filter-out $(EXCLUIDOS),$(GOOD))
 
 # Buscamos el ejecutable que genera cabal porque correr esto es más rápido
@@ -74,7 +73,7 @@ endif
 #
 # Si no existen los archivos, los crea, así que esto puede usarse para
 # agregar un nuevo test. Para aceptar UN test (recomendado):
-#   make -f testing.mk tests/base/good/920-gcd.fd4.accept
+#   make -f testing.mk tests/base/good/606-gcd.fd4.accept
 #
 # La _única_ salida que se acepta es la del --eval. Todos los demás
 # evaluadores/backends deben coincidir.
