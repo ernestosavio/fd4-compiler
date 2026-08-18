@@ -74,13 +74,49 @@ openAll gp ns (Print p str t) = SPrint (gp p) str (Just (openAll gp ns t))
 openAll gp ns (BinaryOp p op t u) = SBinaryOp (gp p) op (openAll gp ns t) (openAll gp ns u)
 openAll gp ns (Let p v ty m n) =
     let v'= freshen ns v
-    in  SLet (gp p) False (v',ty) [] (openAll gp ns m) (openAll gp (v':ns) (open v' n))
+        body = openAll gp (v':ns) (open v' n)
+    in  case resugarDef gp (v':ns) v' ty m of
+          Just (isRec, bs, rty, def) -> SLet (gp p) isRec (v',rty) bs def body
+          Nothing -> SLet (gp p) False (v',ty) [] (openAll gp ns m) body
 
 -- | Agrega un binder al frente de una lista de binders, fusionándolo con el
 -- primer grupo si comparten el tipo: @(x:Nat) (y z:Nat)@ pasa a @(x y z:Nat)@.
 mergeBinders :: ([Name],Ty) -> [([Name],Ty)] -> [([Name],Ty)]
 mergeBinders (xs,ty) ((ys,ty'):bs) | ty == ty' = (xs++ys,ty) : bs
 mergeBinders b bs = b : bs
+
+-- | Reconoce en la definición de un let (o de una declaración top-level) la
+-- forma que deja la elaboración del azúcar de funciones, y reconstruye la
+-- cabeza azucarada:
+--
+-- @let v : σ -> τ = fun (x:σ) -> t@    se muestra   @let v (x:σ) : τ = t@
+-- @let v : τ = fix (f:τ) (x:σ) -> t@   se muestra   @let rec v (x:σ) : ρ = t@
+--
+-- Devuelve (¿es rec?, binders, tipo de retorno, definición ya abierta).
+-- El binder del fix se abre con el nombre del propio let, para que las
+-- llamadas recursivas se muestren con ese nombre.
+resugarDef :: (i -> Pos) -> [Name] -> Name -> Ty -> Tm i Var
+           -> Maybe (Bool, [([Name],Ty)], Ty, STerm)
+resugarDef gp ns v ty (Fix _ _ fty x xty t) | fty == ty =
+  let x' = freshen ns x
+      (bs, def) = case openAll gp (x':ns) (open2 v x' t) of
+                    SLam _ bs' d -> (mergeBinders ([x'],xty) bs', d)
+                    d            -> ([([x'],xty)], d)
+  in Just (True, bs, peelTy bs ty, def)
+resugarDef gp ns _ ty t@(Lam {}) =
+  case openAll gp ns t of
+    SLam _ bs def -> Just (False, bs, peelTy bs ty, def)
+    _             -> Nothing
+resugarDef _ _ _ _ _ = Nothing
+
+-- | Tipo de retorno que queda al mover binders a la cabeza de un let:
+-- quita del tipo una flecha por cada nombre ligado.
+peelTy :: [([Name],Ty)] -> Ty -> Ty
+peelTy bs ty = go (sum (map (length . fst) bs)) ty
+  where go 0 t          = t
+        go k (FunTy _ c) = go (k-1) c
+        go _ t          = t  -- no debería pasar: la elaboración construye
+                             -- el tipo del let a partir de sus binders
 
 --Colores
 constColor :: Doc AnsiStyle -> Doc AnsiStyle
@@ -220,13 +256,17 @@ render = unpack . renderStrict . layoutPretty defaultLayoutOptions
 
 -- | Pretty printing de declaraciones
 ppDecl :: MonadFD4 m => Decl TTerm -> m String
-ppDecl (Decl p x ty t) = do
+ppDecl (Decl _ x ty t) = do
   gdecl <- gets glb
-  return (render $ sep [defColor (pretty "let")
-                       , name2doc x
-                       , pretty ":"
-                       , ty2doc ty
-                       , defColor (pretty "=")]
-                   <+> nest 2 (t2doc False (openAll fst (map declName gdecl) t)))
+  let ns = map declName gdecl
+      (isRec, bs, rty, def) = case resugarDef fst ns x ty t of
+        Just r  -> r
+        Nothing -> (False, [], ty, openAll fst ns t)
+  return (render $ sep ([defColor (pretty "let")]
+                        ++ [defColor (pretty "rec") | isRec]
+                        ++ [name2doc x]
+                        ++ map multibinding2doc bs
+                        ++ [pretty ":", ty2doc rty, defColor (pretty "=")])
+                   <+> nest 2 (t2doc False def))
                          
 
