@@ -1,0 +1,4 @@
+# La anotación dice Nat * Nat pero el término es Nat * (Nat * Nat):
+# el chequeo de tuplas debe ser por componentes, no solo "es tupla".
+
+let p : Nat * Nat = (1, (2, 3))

@@ -1,0 +1,8 @@
+# Las tuplas son de primera clase: pueden contener funciones, y una
+# proyección puede aplicarse directamente. Además, (Nat -> Nat) * Nat
+# requiere paréntesis en el componente flecha.
+
+let par : (Nat -> Nat) * Nat =
+  (fun (x : Nat) -> x + 1, 41)
+
+let r : Nat = print "resultado = " (fst par (snd par))

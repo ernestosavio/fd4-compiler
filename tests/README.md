@@ -3,14 +3,16 @@
 ```
 tests/
 ├── base/    todo lo que se escribe con la sintaxis base — corre SIEMPRE
-└── tysym/   sinónimos de tipos (ejercicio opcional) — sintaxis nueva: `type`
+├── tp1/     tuplas y unit (TP1) — sintaxis nueva: `*`, `(t1, t2)`, `fst`, `snd`, `Unit`, `()`
+└── tp1-opcional/  sinónimos de tipos (ejercicio opcional del TP1) — sintaxis nueva: `type`
     ├── good/  programas correctos, comparados contra su .fd4.out
     └── fail/  programas inválidos: el compilador DEBE rechazarlos
 ```
 
 El criterio de separación es la **sintaxis**: una carpeta propia solo para
-tests que la base no puede ni parsear (hoy `tysym`; a futuro, extensiones
-como tuplas o inferencia de tipos). Todo lo demás vive en `base/`, incluidos
+tests que la base no puede ni parsear, asociada al TP que introduce esa
+sintaxis (hoy `tp1` y `tp1-opcional`; a futuro, extensiones como la
+inferencia de tipos). Todo lo demás vive en `base/`, incluidos
 los tests apuntados a módulos posteriores del compilador (optimizaciones,
 bytecode, closure conversion): como parsean y evalúan con la base, corren
 desde el día cero bajo `--eval`, y una regresión se ve cuando se introduce,

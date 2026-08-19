@@ -1,0 +1,4 @@
+# Proyectar una función debe ser error de tipo: snd solo acepta tuplas.
+
+let f : Nat -> Nat = fun (x : Nat) -> x
+let y : Nat = snd f

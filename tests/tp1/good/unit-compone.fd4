@@ -1,0 +1,13 @@
+# Unit compone con el resto del lenguaje: dentro de tuplas, como rama
+# de un ifz, y anidado ((()) es () entre paréntesis de agrupación).
+
+let p : Nat * Unit = (5, ())
+
+let a : Nat = print "fst = " (fst p)
+
+let elegir : Nat -> Unit = fun (n : Nat) -> ifz n then () else snd p
+
+let consumir : Unit -> Nat = fun (u : Unit) -> 0
+
+let b : Nat = print "cero = " (consumir (elegir 3))
+let c : Nat = print "agrupado = " (consumir ((())))
