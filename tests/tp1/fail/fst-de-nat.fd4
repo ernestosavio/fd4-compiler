@@ -1,0 +1,3 @@
+# Proyectar un Nat debe ser error de tipo: fst solo acepta tuplas.
+
+let x : Nat = fst 5

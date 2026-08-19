@@ -65,8 +65,8 @@ make test
 Los tests viven en `tests/<carpeta>/{good,fail}`: los `good/` son programas correctos cuya salida se
 compara contra un `.out` dorado, y los `fail/` son programas inválidos que el compilador debe rechazar.
 Casi todos están en `tests/base` y corren siempre; las carpetas separadas son solo para tests que
-requieren sintaxis que la base no parsea (como `tests/tysym`, del ejercicio opcional de sinónimos de
-tipos). Las convenciones completas están en [tests/README.md](tests/README.md).
+requieren sintaxis que la base no parsea (como `tests/tp1`, de las tuplas y el tipo unit
+del TP1). Las convenciones completas están en [tests/README.md](tests/README.md).
 
 En las primeras líneas de `testing.mk` hay dos variables:
 
@@ -78,7 +78,7 @@ suman `cek`, `bc`, y demás banderas del compilador a medida que avancen las pr�
 Ambas se pueden pisar desde la línea de comandos sin editar el archivo:
 
 ```code
-make -f testing.mk TESTDIRS="tests/base tests/tysym" BACKENDS="eval cek" test_all
+make -f testing.mk TESTDIRS="tests/base tests/tp1" BACKENDS="eval cek" test_all
 ```
 
 

@@ -1,0 +1,14 @@
+# El * liga más fuerte que ->: el tipo de suma es (Nat * Nat) -> Nat,
+# no Nat * (Nat -> Nat). Si la precedencia estuviera al revés, la
+# anotación de suma no tiparía contra el fun.
+
+let suma : Nat * Nat -> Nat =
+  fun (q : Nat * Nat) -> fst q + snd q
+
+let r : Nat = print "suma = " (suma (3, 4))
+
+# A la derecha de la flecha también: constructor de pares parcializado.
+let paresCon : Nat -> Nat * Nat =
+  fun (x : Nat) -> (x, 10)
+
+let s : Nat = print "snd = " (snd (paresCon 9))

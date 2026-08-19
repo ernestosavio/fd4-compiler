@@ -1,0 +1,3 @@
+# print solo imprime Nat: aplicarlo a () debe ser error de tipo.
+
+let x : Nat = print "u = " ()

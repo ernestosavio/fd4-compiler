@@ -1,0 +1,10 @@
+# Constructor de pares y proyecciones, de punta a punta: una función que
+# recibe y devuelve tuplas, aplicada a un par literal.
+
+let swap : Nat * Nat -> Nat * Nat =
+  fun (p : Nat * Nat) -> (snd p, fst p)
+
+let p : Nat * Nat = swap (3, 7)
+
+let a : Nat = print "primero = " (fst p)
+let b : Nat = print "segundo = " (snd p)

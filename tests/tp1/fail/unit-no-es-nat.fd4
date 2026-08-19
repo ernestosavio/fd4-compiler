@@ -1,0 +1,3 @@
+# () no es un Nat: la anotación debe rechazarse.
+
+let x : Nat = ()

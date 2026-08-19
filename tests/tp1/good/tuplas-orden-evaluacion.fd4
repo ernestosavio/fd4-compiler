@@ -1,0 +1,7 @@
+# El constructor de pares es CBV y evalúa de izquierda a derecha: los
+# prints internos se disparan al construir el par, en orden, aunque
+# después solo se proyecte un componente.
+
+let p : Nat * Nat = (print "izquierda = " 1, print "derecha = " 2)
+
+let r : Nat = print "fst = " (fst p)

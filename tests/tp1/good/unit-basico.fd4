@@ -1,0 +1,9 @@
+# El tipo Unit tiene un único valor, (). No hay forma de imprimirlo:
+# se observa a través de funciones que lo consumen.
+
+let u : Unit = ()
+
+let siete : Unit -> Nat = fun (x : Unit) -> 7
+
+let a : Nat = print "con variable = " (siete u)
+let b : Nat = print "con literal = " (siete ())

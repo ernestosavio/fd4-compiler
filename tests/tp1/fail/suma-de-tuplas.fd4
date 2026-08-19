@@ -1,0 +1,3 @@
+# Los operadores binarios son solo de Nat: sumar tuplas debe rechazarse.
+
+let p : Nat * Nat = (1, 2) + (3, 4)

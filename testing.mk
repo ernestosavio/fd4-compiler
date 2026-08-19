@@ -7,7 +7,7 @@
 #
 # Uso:
 #   make test                                                # lo activo abajo
-#   make -f testing.mk TESTDIRS="tests/base tests/tysym" test_all
+#   make -f testing.mk TESTDIRS="tests/base tests/tp1" test_all
 #   make -f testing.mk BACKENDS="eval cek" test_all
 #   make -f testing.mk tests/base/good/606-gcd.fd4.accept    # aceptar UN .out
 #
@@ -19,7 +19,8 @@
 # tests/base corre siempre. Las demás carpetas contienen tests que usan
 # sintaxis que la base no parsea, y se activan al implementar esa extensión.
 TESTDIRS ?= tests/base
-# TESTDIRS += tests/tysym                # sinónimos de tipos (opcional)
+# TESTDIRS += tests/tp1                  # tuplas y unit (TP1)
+# TESTDIRS += tests/tp1-opcional         # sinónimos de tipos (opcional del TP1)
 
 # ── Backends a chequear sobre los good/ de las entregas activas ─────────────
 BACKENDS ?= eval

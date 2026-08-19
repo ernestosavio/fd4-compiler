@@ -1,0 +1,8 @@
+# Tuplas anidadas: el tipo * asocia a derecha, así que Nat * Nat * Nat
+# es Nat * (Nat * Nat) y las proyecciones componen como se espera.
+
+let q : Nat * Nat * Nat = (1, (2, 3))
+
+let a : Nat = print "a = " (fst q)
+let b : Nat = print "b = " (fst (snd q))
+let c : Nat = print "c = " (snd (snd q))
