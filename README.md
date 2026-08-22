@@ -112,3 +112,10 @@ Ok, three modules loaded.
 
 Notar que de esta forma también es necesario corregir el PATH de los archivos para no tener
 problemas con las dependencias.
+
+## Entregas y CI
+En cada entrega se trabajará sobre una branch nueva. Una vez que todos los tests que corresponden
+a la entrega pasen de manera local se deberán hacer los commits con los cambios, agregar el tag
+solicitado, pushear todo y crear una _merge request_ a la branch `main`. Así GitLab se encargará
+de ejecutar los tests que corresponden automáticamente. Sólo en caso de que todos los tests pasen
+estará habilitada para mergear la MR. Más info en [CI.md](CI.md).
