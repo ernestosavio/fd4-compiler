@@ -36,15 +36,15 @@ tc (V p (Global n)) bs = case lookup n bs of
 tc (Const p (CNat n)) _ = return (Const (p,NatTy) (CNat n))
 tc (Print p str t) bs = do 
       tt <- tc t bs
-      expect NatTy tt
+      _ <- expect NatTy tt
       return (Print (p, NatTy) str tt)
 tc (IfZ p c t t') bs = do
        ttc  <- tc c bs
-       expect NatTy ttc
+       _ <- expect NatTy ttc
        tt  <- tc t bs
        tt' <- tc t' bs
        let ty = getTy tt
-       expect ty tt'
+       _ <- expect ty tt'
        return (IfZ (p,ty) ttc tt tt')
 tc (Lam p v ty t) bs = do
          tt <- tc (open v t) ((v,ty):bs)
@@ -53,7 +53,7 @@ tc (App p t u) bs = do
          tt <- tc t bs
          (dom,cod) <- domCod tt
          tu <- tc u bs
-         expect dom tu
+         _ <- expect dom tu
          return (App (p,cod) tt tu)
 tc (Fix p f fty x xty t) bs = do
          (dom, cod) <- domCod (V (p,fty) (Free f))
@@ -62,18 +62,18 @@ tc (Fix p f fty x xty t) bs = do
                         \dominio del tipo de la función"
          let t' = open2 f x t
          tt' <- tc t' ((x,xty):(f,fty):bs)
-         expect cod tt'
+         _ <- expect cod tt'
          return (Fix (p,fty) f fty x xty (close2 f x tt'))
 tc (Let p v ty def t) bs = do
          tdef <- tc def bs
-         expect ty tdef
+         _ <- expect ty tdef
          tt <- tc (open v t) ((v,ty):bs)
          return (Let (p,getTy tt) v ty tdef (close v tt))
 tc (BinaryOp p op t u) bs = do
          tt <- tc t bs
-         expect NatTy tt
+         _ <- expect NatTy tt
          tu <- tc u bs
-         expect NatTy tu
+         _ <- expect NatTy tu
          return (BinaryOp (p,NatTy) op tt tu)
 
 -- | @'typeError' t s@ lanza un error de tipo para el término @t@ 

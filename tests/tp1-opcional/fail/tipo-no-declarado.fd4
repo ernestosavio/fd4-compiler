@@ -1,0 +1,5 @@
+# Usar un nombre de tipo no declarado es un error con posición, no un
+# crash. Si una implementación lo resolviera en silencio (por ejemplo,
+# a Nat), el programa tiparía y este test la cazaría.
+
+let x : Foo = 5

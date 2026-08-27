@@ -1,7 +1,9 @@
 # Redeclarar un sinónimo de tipo debe ser rechazado, no pisar en silencio
-# la definición anterior.
+# la definición anterior. N no se usa después de la redeclaración: el
+# error debe salir de la redeclaración misma, no de un error de tipos
+# posterior (si se aceptara en silencio, el programa terminaría bien y
+# este test fallaría).
 
 type N = Nat
 let f (x : N) : Nat = x
 type N = Nat -> Nat
-let y : Nat = f 5

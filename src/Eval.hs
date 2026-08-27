@@ -31,17 +31,17 @@ eval (V _ (Global nm)) = do
     Nothing -> failFD4 $ "Error de ejecución: variable no declarada: " ++ ppName nm
     Just t -> eval t
 
-eval (App p l r) = do
+eval (App _p l r) = do
      le <- eval l
      re <- eval r
      case (le, re) of
-        (Lam _ y _ m, n) ->
+        (Lam _ _y _ m, n) ->
            eval (subst n m)
-        (ff@(Fix _ f _ _ _ t), n) ->
+        (ff@(Fix _ _f _ _ _ t), n) ->
            eval (subst2 ff n t)
         _ ->
            abort("Error de tipo en runtime " ++ show (le, re))
-eval (Print p str t) = do
+eval (Print _p str t) = do
         te <- eval t
         case te of
           Const _ (CNat n) -> do printFD4 (str++show n)
@@ -54,12 +54,12 @@ eval (BinaryOp p op t u) = do
           (Const _ (CNat n), Const _ (CNat m)) -> return $ Const p (CNat (semOp op n m))
           _       -> do pt <- pp te
                         abort $ "Error de tipo en runtime!: BinaryOp "++ pt
-eval (IfZ p c t e) = do
+eval (IfZ _p c t e) = do
      ce <- eval c
      case ce of
        Const _ (CNat 0) -> eval t
        Const _ (CNat _) -> eval e
-       c' -> abort "Error de tipo en runtime!: IfZ"
+       _c' -> abort "Error de tipo en runtime!: IfZ"
 eval (Let _ _ _ m n) = do
     v <- eval m
     eval (subst v n)

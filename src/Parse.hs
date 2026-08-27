@@ -10,7 +10,7 @@ Stability   : experimental
 
 -}
 
-module Parse (tm, Parse.parse, decl, runP, P, program) where
+module Parse (tm, Parse.parse, decl, runP, P, program, tyIdentifier) where
 
 import Prelude hiding ( const )
 import Lang hiding (getPos)
@@ -231,4 +231,4 @@ runP p s filename = runParser (whiteSpace *> p <* eof) () filename s
 parse :: String -> STerm
 parse s = case runP expr s "" of
             Right t -> t
-            Left e -> error ("no parse: " ++ show s)
+            Left _e -> error ("no parse: " ++ show s)

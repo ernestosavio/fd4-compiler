@@ -1,0 +1,5 @@
+# Igual que con Nat: tampoco se puede redefinir Unit, aunque sea un tipo
+# agregado en el TP1 y no uno de la base. Sin declaraciones posteriores:
+# el error debe salir de la declaración misma.
+
+type Unit = Nat
