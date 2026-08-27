@@ -26,12 +26,12 @@ varChanger :: (Int -> info -> Name -> Tm info Var) --que hacemos con las variabl
 varChanger local bound t = go 0 t where
   go n   (V p (Bound i)) = bound n p i
   go n   (V p (Free x)) = local n p x 
-  go n   (V p (Global x)) = V p (Global x) 
+  go _n  (V p (Global x)) = V p (Global x) 
   go n (Lam p y ty (Sc1 t))   = Lam p y ty (Sc1 (go (n+1) t))
   go n (App p l r)   = App p (go n l) (go n r)
   go n (Fix p f fty x xty (Sc2 t)) = Fix p f fty x xty (Sc2 (go (n+2) t))
   go n (IfZ p c t e) = IfZ p (go n c) (go n t) (go n e)
-  go n t@(Const _ _) = t
+  go _n t@(Const _ _) = t
   go n (Print p str t) = Print p str (go n t)
   go n (BinaryOp p op t u) = BinaryOp p op (go n t) (go n u)
   go n (Let p v vty m (Sc1 o)) = Let p v vty (go n m) (Sc1 (go (n+1) o))

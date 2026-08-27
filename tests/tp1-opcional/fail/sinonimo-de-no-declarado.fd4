@@ -1,0 +1,6 @@
+# El lado derecho de un type también debe resolverse: Foo no está
+# declarado. Sin usos posteriores: el error debe salir de la
+# declaración misma (si se aceptara en silencio, el programa terminaría
+# bien y este test fallaría).
+
+type F = Foo

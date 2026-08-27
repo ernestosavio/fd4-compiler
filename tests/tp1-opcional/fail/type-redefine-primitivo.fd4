@@ -1,0 +1,6 @@
+# No se puede definir un sinónimo para un tipo existente: type Nat = ...
+# debe rechazarse en la declaración misma. Por eso el archivo no contiene
+# nada más: si la redefinición se aceptara en silencio, el programa
+# terminaría bien y este test fallaría.
+
+type Nat = Nat -> Nat

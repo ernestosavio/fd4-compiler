@@ -38,7 +38,7 @@ import MonadFD4 ( gets, MonadFD4 )
 import Global ( GlEnv(glb) )
 
 freshen :: [Name] -> Name -> Name
-freshen ns n = let cands = n : map (\i -> n ++ show i) [0..] 
+freshen ns n = let cands = n : map (\i -> n ++ show i) [(0 :: Int)..] 
                in case filter (`notElem` ns) cands of
                   (fresh : _) -> fresh
                   []          -> error "freshen: raro... todos los nombres están usados."
@@ -48,12 +48,12 @@ freshen ns n = let cands = n : map (\i -> n ++ show i) [0..]
 -- Debe tener cuidado de no abrir términos con nombres que ya fueron abiertos.
 -- Estos nombres se encuentran en la lista ns (primer argumento).
 openAll :: (i -> Pos) -> [Name] -> Tm i Var -> STerm
-openAll gp ns (V p v) = case v of
+openAll gp _ns (V p v) = case v of
       Bound i ->  SV (gp p) $ "(Bound "++show i++")" --este caso no debería aparecer
                                                --si el término es localmente cerrado
       Free x -> SV (gp p) x
       Global x -> SV (gp p) x
-openAll gp ns (Const p c) = SConst (gp p) c
+openAll gp _ns (Const p c) = SConst (gp p) c
 openAll gp ns (Lam p x ty t) =
   let x' = freshen ns x
   in case openAll gp (x':ns) (open x' t) of
@@ -176,8 +176,8 @@ t2doc :: Bool     -- Debe ser un átomo?
       -> Doc AnsiStyle
 -- Uncomment to use the Show instance for STerm
 {- t2doc at x = text (show x) -}
-t2doc at (SV _ x) = name2doc x
-t2doc at (SConst _ c) = c2doc c
+t2doc _at (SV _ x) = name2doc x
+t2doc _at (SConst _ c) = c2doc c
 t2doc at (SLam _ bs t) =
   parenIf at $
   sep [sep ([ keywordColor (pretty "fun") ]

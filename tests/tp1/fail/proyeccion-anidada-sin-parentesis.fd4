@@ -1,0 +1,6 @@
+# Las proyecciones agrupan como la aplicación: fst fst p es (fst fst) p,
+# no fst (fst p), y debe rechazarse. Anidar proyecciones requiere
+# paréntesis: fst (fst p).
+
+let p : (Nat * Nat) * Nat = ((1, 2), 3)
+let x : Nat = fst fst p

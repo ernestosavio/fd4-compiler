@@ -1,0 +1,14 @@
+# Pares y recursión juntos: una función recursiva que devuelve un par
+# (la sustitución del fix atraviesa el constructor). Es la única
+# recursión de la carpeta, y los back-ends futuros también la corren.
+
+let rec divmod (n : Nat) (m : Nat) : Nat * Nat =
+  ifz m then (0, 0) else
+  ifz n - (m - 1)                # n < m: cociente 0, resto n
+  then (0, n)
+  else let r : Nat * Nat = divmod (n - m) m
+       in (1 + fst r, snd r)
+
+let q : Nat * Nat = divmod 17 5
+let a : Nat = print "cociente = " (fst q)
+let b : Nat = print "resto = " (snd q)

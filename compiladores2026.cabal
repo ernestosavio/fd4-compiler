@@ -41,11 +41,7 @@ executable compiladores2026
         -threaded 
         -rtsopts 
         -with-rtsopts=-N 
-        -fwarn-tabs 
-        -fwarn-unused-imports 
-        -fwarn-missing-signatures 
-        -fwarn-name-shadowing 
-        -fwarn-incomplete-patterns
+        -Wall
     -- other-extensions:
     build-depends:    
           base >=4.7

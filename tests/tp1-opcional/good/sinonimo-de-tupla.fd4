@@ -1,0 +1,10 @@
+# Un sinónimo puede abreviar un tipo del TP1, no solo de la base:
+# la igualdad Par = Nat * Nat debe valer en anotaciones y argumentos.
+
+type Par = Nat * Nat
+
+let swap (p : Par) : Par = (snd p, fst p)
+
+let q : Par = swap (3, 7)
+let a : Nat = print "primero = " (fst q)
+let b : Nat = print "segundo = " (snd q)
