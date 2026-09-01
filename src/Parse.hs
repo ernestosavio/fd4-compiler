@@ -96,8 +96,11 @@ typeP = try (do
 const :: P Const
 const = CNat <$> num
 
--- El argumento es opcional: un @print "msg"@ sin aplicar es azúcar para
--- @fun (x:Nat) -> print "msg" x@ (se η-expande en la elaboración).
+-- La etiqueta y el argumento son opcionales: un @print "msg"@ (o un @print@
+-- pelado) sin aplicar es azúcar para @fun (x:Nat) -> print "msg" x@ (se
+-- η-expande en la elaboración). El argumento debe ser atómico, y print no
+-- es un átomo: dentro de otra expresión va entre paréntesis, p. ej.
+-- @print "a" (print "b" 3)@ o @g (print)@.
 printOp :: P STerm
 printOp = do
   i <- getPos
@@ -120,7 +123,6 @@ atom :: P STerm
 atom =     (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
        <|> parens expr
-       <|> printOp
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
