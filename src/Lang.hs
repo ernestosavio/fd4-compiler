@@ -39,19 +39,24 @@ data STm info ty var =
   | SLet info Bool (var, ty) [([var], ty)] (STm info ty var) (STm info ty var)
     -- ^ @SLet i rec (f, τ) binders def cuerpo@. El Bool indica si es @let rec@.
     --   Si @binders@ no es vacío, τ es el tipo de *retorno*: @let f (x:σ) : τ = def in cuerpo@.
+  | STuple info (STm info ty var) (STm info ty var)
   deriving (Show, Functor)
 
 -- | AST de Tipos
 data Ty =
       NatTy
     | FunTy Ty Ty
+    | UnitTy
+    | TupleTy Ty Ty
     deriving (Show,Eq)
 
 type Name = String
 
 type STerm = STm Pos Ty Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
-newtype Const = CNat Int
+data Const = 
+      CNat Int 
+    | CUnit
   deriving Show
 
 data BinaryOp = Add | Sub
@@ -92,6 +97,7 @@ data Tm info var =
   | Fix info Name Ty Name Ty (Scope2 info var)
   | IfZ info (Tm info var) (Tm info var) (Tm info var)
   | Let info Name Ty (Tm info var)  (Scope info var)
+  | Tuple info (Tm info var) (Tm info var)
   deriving (Show, Functor)
 
 
@@ -128,6 +134,7 @@ getInfo (Fix i _ _ _ _ _ ) = i
 getInfo (IfZ i _ _ _     ) = i
 getInfo (Let i _ _ _ _   ) = i
 getInfo (BinaryOp i _ _ _) = i
+getInfo (Tuple i _ _) = i
 
 getTy :: TTerm -> Ty
 getTy = snd . getInfo
@@ -146,6 +153,7 @@ mapInfo f (BinaryOp i x y z ) = BinaryOp (f i) x (mapInfo f y) (mapInfo f z)
 mapInfo f (Fix i x xty y yty (Sc2 z)) = Fix (f i) x xty y yty (Sc2 $ mapInfo f z)
 mapInfo f (IfZ i x y z) = IfZ (f i) (mapInfo f x) (mapInfo f y) (mapInfo f z)
 mapInfo f (Let i x xty y (Sc1 z)) = Let (f i) x xty (mapInfo f y) (Sc1 $ mapInfo f z)
+mapInfo f (Tuple i t1 t2) = Tuple (f i) (mapInfo f t1) (mapInfo f t2)
 
 -- | Obtiene los nombres de variables (abiertas o globales) de un término.
 freeVars :: Tm info Var -> [Name]
@@ -161,3 +169,4 @@ freeVars tm = nubSort $ go tm [] where
   go (IfZ _ c t e             ) xs = go c $ go t $ go e xs
   go (Const _ _               ) xs = xs
   go (Let _ _ _ e (Sc1 t)     ) xs = go e (go t xs)
+  go (Tuple _ t1 t2           ) xs = go t1 $ go t2 xs

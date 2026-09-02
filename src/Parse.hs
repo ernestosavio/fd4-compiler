@@ -36,8 +36,8 @@ langDef :: LanguageDef u
 langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
-                           "ifz", "print","Nat","type"],
-         reservedOpNames = ["->",":","=","+","-"]
+                           "ifz", "print","Nat","type", "fst", "snd"],
+         reservedOpNames = ["->",":","=","+","-", "*"]
         }
 
 whiteSpace :: P ()
@@ -51,6 +51,9 @@ stringLiteral = Tok.stringLiteral lexer
 
 parens :: P a -> P a
 parens = Tok.parens lexer
+
+symbol :: String -> P String 
+symbol = Tok.symbol lexer
 
 identifier :: P String
 identifier = Tok.identifier lexer
@@ -119,10 +122,29 @@ table = [[binary "+" Add Ex.AssocLeft,
 expr :: P STerm
 expr = Ex.buildExpressionParser table tm
 
+atomParens :: P STerm
+atomParens =
+  (do
+     _ <- reserved "()"
+     i <- getPos
+     return (SConst i CUnit))
+    <|> do
+      t1 <- expr
+      try
+        ( do
+            _ <- symbol ","
+            i <- getPos
+            t2 <- expr
+            return (STuple i t1 t2)
+        )
+        <|> (symbol ")" >> return t1)
+
 atom :: P STerm
 atom =     (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
        <|> parens expr
+       -- <|> printOp
+       -- <|> atomParens
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)

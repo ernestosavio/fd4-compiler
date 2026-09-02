@@ -34,6 +34,7 @@ tc (V p (Global n)) bs = case lookup n bs of
                            Nothing -> failPosFD4 p $ "Variable no declarada "++ppName n
                            Just ty -> return (V (p,ty) (Global n))
 tc (Const p (CNat n)) _ = return (Const (p,NatTy) (CNat n))
+tc (Const p CUnit) _ = return (Const (p, UnitTy) CUnit)
 tc (Print p str t) bs = do 
       tt <- tc t bs
       _ <- expect NatTy tt
@@ -75,6 +76,12 @@ tc (BinaryOp p op t u) bs = do
          tu <- tc u bs
          _ <- expect NatTy tu
          return (BinaryOp (p,NatTy) op tt tu)
+tc (Tuple p t1 t2) bs = do
+         tt1 <- tc t1 bs
+         tt2 <- tc t2 bs
+         let typeFirst = getTy tt1
+         let typeSnd = getTy tt2
+         return (Tuple (p, TupleTy typeFirst typeSnd) tt1 tt2)
 
 -- | @'typeError' t s@ lanza un error de tipo para el término @t@ 
 typeError :: MonadFD4 m => TTerm   -- ^ término que se está chequeando  

@@ -78,6 +78,8 @@ openAll gp ns (Let p v ty m n) =
     in  case resugarDef gp (v':ns) v' ty m of
           Just (isRec, bs, rty, def) -> SLet (gp p) isRec (v',rty) bs def body
           Nothing -> SLet (gp p) False (v',ty) [] (openAll gp ns m) body
+openAll gp ns (Tuple p t1 t2) = STuple (gp p) (openAll gp ns t1) (openAll gp ns t2)
+
 
 -- | Agrega un binder al frente de una lista de binders, fusionándolo con el
 -- primer grupo si comparten el tipo: @(x:Nat) (y z:Nat)@ pasa a @(x y z:Nat)@.
@@ -147,13 +149,17 @@ ty2doc :: Ty -> Doc AnsiStyle
 ty2doc NatTy     = typeColor (pretty "Nat")
 ty2doc (FunTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "->"),ty2doc y]
 ty2doc (FunTy x y) = sep [ty2doc x, typeOpColor (pretty "->"),ty2doc y] 
-
+ty2doc (UnitTy) = typeColor (pretty "Unit")
+ty2doc (TupleTy x@(TupleTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
+ty2doc (TupleTy x@(FunTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"),ty2doc y]
+ty2doc (TupleTy x y) = sep [ty2doc x, typeOpColor (pretty "*"),ty2doc y] 
 -- | Pretty printer para tipos (String)
 ppTy :: Ty -> String
 ppTy = render . ty2doc
 
 c2doc :: Const -> Doc AnsiStyle
 c2doc (CNat n) = constColor (pretty (show n))
+c2doc CUnit = constColor (pretty "UNIT")
 
 binary2doc :: BinaryOp -> Doc AnsiStyle
 binary2doc Add = opColor (pretty "+")
@@ -226,6 +232,9 @@ t2doc at (SLet _ isRec (v,ty) bs t t') =
 t2doc at (SBinaryOp _ o a b) =
   parenIf at $
   t2doc True a <+> binary2doc o <+> t2doc True b
+
+t2doc at (STuple _ x y) =
+  parens (sep [t2doc at x, pretty ",", t2doc at y ])
 
 binding2doc :: (Name, Ty) -> Doc AnsiStyle
 binding2doc (x, ty) =
