@@ -36,6 +36,7 @@ varChanger local bound t = go 0 t where
   go n (BinaryOp p op t u) = BinaryOp p op (go n t) (go n u)
   go n (Let p v vty m (Sc1 o)) = Let p v vty (go n m) (Sc1 (go (n+1) o))
   go n (Tuple i t1 t2) = (Tuple i (go n t1) (go n t2))
+  go n (UnaryOp p op t) = UnaryOp p op (go n t)
 
 -- `open n t` reemplaza la primera variable ligada
 -- en `t` (que debe ser un Scope con una sola variable que 

@@ -36,8 +36,8 @@ langDef :: LanguageDef u
 langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
-                           "ifz", "print","Nat","type", "fst", "snd"],
-         reservedOpNames = ["->",":","=","+","-", "*"]
+                           "ifz", "print","Nat","type", "Unit"],
+         reservedOpNames = ["->",":","=","+","-", "*",  "fst", "snd"]
         }
 
 whiteSpace :: P ()
@@ -86,15 +86,23 @@ getPos = do pos <- getPosition
 
 tyatom :: P Ty
 tyatom = (reserved "Nat" >> return NatTy)
+         <|> (reserved "Unit" >> return UnitTy)
          <|> parens typeP
 
+
+typeP' :: P Ty
+typeP' = try (do x <- tyatom
+                 reservedOp "*"
+                 y <- typeP'
+                 return (TupleTy x y))
+         <|> tyatom
+
 typeP :: P Ty
-typeP = try (do 
-          x <- tyatom
-          reservedOp "->"
-          y <- typeP
-          return (FunTy x y))
-      <|> tyatom
+typeP = try (do x <- typeP'
+                reservedOp "->"
+                y <- typeP
+                return (FunTy x y))
+        <|> typeP' 
           
 const :: P Const
 const = CNat <$> num
@@ -116,35 +124,49 @@ binary :: String -> BinaryOp -> Assoc -> Operator String () Identity STerm
 binary s f = Ex.Infix (reservedOp s >> return (SBinaryOp NoPos f))
 
 table :: [[Operator String () Identity STerm]]
-table = [[binary "+" Add Ex.AssocLeft,
-          binary "-" Sub Ex.AssocLeft]]
+table = [[binary "+" Add Ex.AssocLeft, 
+          binary "-" Sub Ex.AssocLeft]
+        ]
 
 expr :: P STerm
 expr = Ex.buildExpressionParser table tm
 
 atomParens :: P STerm
-atomParens =
-  (do
-     _ <- reserved "()"
-     i <- getPos
-     return (SConst i CUnit))
-    <|> do
-      t1 <- expr
-      try
-        ( do
-            _ <- symbol ","
-            i <- getPos
-            t2 <- expr
-            return (STuple i t1 t2)
-        )
-        <|> (symbol ")" >> return t1)
+atomParens = do
+               i <- getPos
+               _ <- symbol "("
+               f <- atomParens'
+               _ <- symbol ")"
+               return (f i)
+  where
+    atomParens' :: P (Pos -> STerm)
+    atomParens' = do t1 <- expr
+                     (do _  <- symbol "," 
+                         t2 <- expr 
+                         return (\p -> STuple p t1 t2)
+                      <|> return (\_ -> t1))
+                  <|> return (\p -> SConst p CUnit)
 
 atom :: P STerm
 atom =     (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
-       <|> parens expr
+       -- <|> parens expr
+       <|> atomParens
        -- <|> printOp
-       -- <|> atomParens
+
+fst :: P STerm
+fst = do
+        i <- getPos 
+        reservedOp "fst"
+        t <- expr
+        return (SUnaryOp i Fst t)
+
+snd :: P STerm
+snd = do
+        i <- getPos 
+        reservedOp "snd"
+        t <- expr
+        return (SUnaryOp i Snd t)
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
@@ -179,6 +201,8 @@ app = do i <- getPos
          f <- atom
          args <- many atom
          return (foldl (SApp i) f args)
+
+
 
 ifz :: P STerm
 ifz = do i <- getPos

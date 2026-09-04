@@ -18,6 +18,7 @@ import MonadFD4
 import PPrint
 import Subst
 import Control.Monad ( when )
+import Foreign (allocaArray0)
 
 
 -- | 'tc' chequea y devuelve el tipo de un término 
@@ -76,6 +77,16 @@ tc (BinaryOp p op t u) bs = do
          tu <- tc u bs
          _ <- expect NatTy tu
          return (BinaryOp (p,NatTy) op tt tu)
+tc (UnaryOp p op t) bs = do
+         tt <- tc t bs
+         ty <- case op of
+                 Fst -> do
+                          (t1, _) <- tyTuple tt
+                          return t1
+                 Snd -> do
+                          (_, t2) <- tyTuple tt 
+                          return t2
+         return (UnaryOp (p,ty) op tt)
 tc (Tuple p t1 t2) bs = do
          tt1 <- tc t1 bs
          tt2 <- tc t2 bs
@@ -108,6 +119,13 @@ domCod :: MonadFD4 m => TTerm -> m (Ty, Ty)
 domCod tt = case getTy tt of
     FunTy d c -> return (d, c)
     _         -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (getTy tt)
+
+-- | 'domCod chequea que un tipo sea función
+-- | devuelve un par con el tipo del dominio y el codominio de la función
+tyTuple :: MonadFD4 m => TTerm -> m (Ty, Ty)
+tyTuple tt = case getTy tt of
+    TupleTy t1 t2 -> return (t1, t2)
+    _         -> typeError tt $ "Se esperaba un tipo tupla, pero se obtuvo: " ++ ppTy (getTy tt)
 
 -- | 'tcDecl' chequea el tipo de una declaración contra el tipo declarado
 -- y la agrega al entorno de tipado de declaraciones globales

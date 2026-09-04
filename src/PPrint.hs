@@ -79,6 +79,7 @@ openAll gp ns (Let p v ty m n) =
           Just (isRec, bs, rty, def) -> SLet (gp p) isRec (v',rty) bs def body
           Nothing -> SLet (gp p) False (v',ty) [] (openAll gp ns m) body
 openAll gp ns (Tuple p t1 t2) = STuple (gp p) (openAll gp ns t1) (openAll gp ns t2)
+openAll gp ns (UnaryOp p op t) = SUnaryOp (gp p) op (openAll gp ns t)
 
 
 -- | Agrega un binder al frente de una lista de binders, fusionándolo con el
@@ -165,6 +166,10 @@ binary2doc :: BinaryOp -> Doc AnsiStyle
 binary2doc Add = opColor (pretty "+")
 binary2doc Sub = opColor (pretty "-")
 
+unary2doc :: UnaryOp -> Doc AnsiStyle
+unary2doc Fst = opColor (pretty "fst")
+unary2doc Snd = opColor (pretty "snd")
+
 collectApp :: STerm -> (STerm, [STerm])
 collectApp = go [] where
   go ts (SApp _ h tt) = go (tt:ts) h
@@ -235,6 +240,10 @@ t2doc at (SBinaryOp _ o a b) =
 
 t2doc at (STuple _ x y) =
   parens (sep [t2doc at x, pretty ",", t2doc at y ])
+
+t2doc at (SUnaryOp _ op t) =
+  parenIf at $
+  unary2doc op <+>t2doc True t
 
 binding2doc :: (Name, Ty) -> Doc AnsiStyle
 binding2doc (x, ty) =
