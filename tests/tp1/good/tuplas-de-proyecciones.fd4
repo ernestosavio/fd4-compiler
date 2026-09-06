@@ -1,0 +1,10 @@
+# Las tuplas son de primera clase: pueden contener proyecciones, y una
+# proyección puede aplicarse directamente. Ademas, * tiene mas precedencia que ->,
+# y * asocia a derecha. 
+# Dada la semantica CBV esto deberia parsearse como: fst (fst x)
+
+let par : (Nat * Nat -> Nat) * Nat * Nat =
+  (fun (x : Nat * Nat) -> fst x, (1, 1))
+
+let r : Nat = print "resultado = " (fst par (snd par))
+
