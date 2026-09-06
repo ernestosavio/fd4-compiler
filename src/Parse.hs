@@ -154,19 +154,26 @@ atom =     (flip SConst <$> const <*> getPos)
        <|> atomParens
        -- <|> printOp
 
-fst :: P STerm
-fst = do
-        i <- getPos 
-        reservedOp "fst"
-        t <- expr
-        return (SUnaryOp i Fst t)
+tupleProyection :: P STerm
+tupleProyection = do i   <- getPos
+                     pOp <- proyectOp
+                     t   <- atom
+                     return (SUnaryOp i pOp t)
+  where 
+    pFst :: P UnaryOp
+    pFst = do reservedOp "fst"
+              return Fst
 
-snd :: P STerm
-snd = do
-        i <- getPos 
-        reservedOp "snd"
-        t <- expr
-        return (SUnaryOp i Snd t)
+    pSnd :: P UnaryOp
+    pSnd = do reservedOp "snd"
+              return Snd
+
+    proyectOp :: P UnaryOp
+    proyectOp = pFst <|> pSnd 
+
+
+preAtom :: P STerm
+preAtom = tupleProyection <|> atom
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
@@ -198,8 +205,8 @@ lam = do i <- getPos
 -- Nota el parser app también parsea un solo atom.
 app :: P STerm
 app = do i <- getPos
-         f <- atom
-         args <- many atom
+         f <- preAtom
+         args <- many preAtom
          return (foldl (SApp i) f args)
 
 
