@@ -1,0 +1,4 @@
+# Declarar variables tanto globales, como locales con `let`, no debe
+# permitir utilizar nombres reservados.
+
+let fst : Nat = 4

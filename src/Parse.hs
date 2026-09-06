@@ -36,8 +36,8 @@ langDef :: LanguageDef u
 langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
-                           "ifz", "print","Nat","type", "Unit"],
-         reservedOpNames = ["->",":","=","+","-", "*",  "fst", "snd"]
+                           "ifz", "print","Nat","type", "Unit", "fst", "snd"],
+         reservedOpNames = ["->",":","=","+","-", "*"]
         }
 
 whiteSpace :: P ()
@@ -161,11 +161,11 @@ tupleProyection = do i   <- getPos
                      return (SUnaryOp i pOp t)
   where 
     pFst :: P UnaryOp
-    pFst = do reservedOp "fst"
+    pFst = do reserved "fst"
               return Fst
 
     pSnd :: P UnaryOp
-    pSnd = do reservedOp "snd"
+    pSnd = do reserved "snd"
               return Snd
 
     proyectOp :: P UnaryOp
