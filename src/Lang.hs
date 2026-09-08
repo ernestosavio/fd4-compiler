@@ -99,12 +99,12 @@ data SDecl = SDeclTerm
 data Decl a = DeclTerm
   { declPos  :: Pos
   , declName :: Name
-  , declTy   :: Ty
+  , declTy   :: Type
   , declBody :: a
   } | DeclType
   { declPos  :: Pos
   , declName :: Name
-  , declBodyTy :: Ty
+  , declBodyTy :: Type
   }
   deriving (Show, Functor)
 
@@ -115,20 +115,20 @@ data Decl a = DeclTerm
 data Tm info var =
     V info var
   | Const info Const
-  | Lam info Name Ty (Scope info var)
+  | Lam info Name Type (Scope info var)
   | App info (Tm info var) (Tm info var)
   | Print info String (Tm info var)
   | BinaryOp info BinaryOp (Tm info var) (Tm info var)
-  | Fix info Name Ty Name Ty (Scope2 info var)
+  | Fix info Name Type Name Type (Scope2 info var)
   | IfZ info (Tm info var) (Tm info var) (Tm info var)
-  | Let info Name Ty (Tm info var)  (Scope info var)
+  | Let info Name Type (Tm info var)  (Scope info var)
   | Tuple info (Tm info var) (Tm info var)
   | UnaryOp info UnaryOp (Tm info var)
   deriving (Show, Functor)
 
 
 type Term = Tm Pos Var       -- ^ 'Tm' con índices de De Bruijn como variables ligadas, y nombres para libres y globales, guarda posición
-type TTerm = Tm (Pos,Ty) Var -- ^ 'Tm' con índices de De Bruijn como variables ligadas, y nombres para libres y globales, guarda posición y tipo
+type TTerm = Tm (Pos,Type) Var -- ^ 'Tm' con índices de De Bruijn como variables ligadas, y nombres para libres y globales, guarda posición y tipo
 
 type Module = [Decl TTerm]
 data Var =
@@ -163,7 +163,7 @@ getInfo (BinaryOp i _ _ _) = i
 getInfo (Tuple i _ _) = i
 getInfo (UnaryOp i _ _) = i
 
-getTy :: TTerm -> Ty
+getTy :: TTerm -> Type
 getTy = snd . getInfo
 
 getPos :: TTerm -> Pos

@@ -22,16 +22,16 @@ import Subst
 import MonadFD4 ( MonadFD4, failPosFD4 )
 
 -- | Aplana los multibinders: @[([x,y],σ),([z],τ)]@ pasa a @[(x,σ),(y,σ),(z,τ)]@
-expandBinders :: [([Name], Ty)] -> [(Name, Ty)]
+expandBinders :: [([Name], Type)] -> [(Name, Type)]
 expandBinders bs = [ (x, ty) | (xs, ty) <- bs, x <- xs ]
 
 -- | Reconstruye un binder simple como multibinder
-single :: (Name, Ty) -> ([Name], Ty)
+single :: (Name, Type) -> ([Name], Type)
 single (x, ty) = ([x], ty)
 
 -- | El tipo de una función a partir de sus binders y su tipo de retorno:
 -- @buildFunTy [(x,σ),(y,τ)] ρ = σ -> τ -> ρ@
-buildFunTy :: [(Name, Ty)] -> Ty -> Ty
+buildFunTy :: [(Name, Type)] -> Type -> Type
 buildFunTy bs rty = foldr (FunTy . snd) rty bs
 
 -- | 'elab' desugara y transforma variables ligadas en índices de de Bruijn
@@ -106,12 +106,13 @@ elab' env (SLet p True (f,rty) bs def body) = case expandBinders bs of
 
 -- | 'elab' desugara y transforma variables ligadas en índices de de Bruijn
 -- en un término dado.
-elabType :: MonadFD4 m => SType -> m Ty
+elabType :: MonadFD4 m => SType -> m Type
 elabType SNatTy = return NatTy
 elabType SUnitTy = return UnitTy
 elabType (STupleTy st1 st2) = TupleTy <$> elabType st1 <*> elabType st2
 elabType (SFunTy st1 st2) = FunTy <$> elabType st1 <*> elabType st2
 elabType (SType name) = FunTy <$> elabType st1 <*> elabType st2
+elabType (SType name) = SynTy <$> name
     
 
 
@@ -119,14 +120,24 @@ elabType (SType name) = FunTy <$> elabType st1 <*> elabType st2
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl (SDeclTerm p False v []  ty body) = Decl p v ty <$> elab body
+elabDecl (SDeclTerm p False v []  ty body) = DeclTerm p v <$> elabType ty <*> elab body
 elabDecl (SDeclTerm p False f bs rty body) =
-  Decl p f (buildFunTy (expandBinders bs) rty) <$> elab (SLam p bs body)
-elabDecl (SDeclTerm p True  f bs rty body) = case expandBinders bs of
-  [] -> failPosFD4 p "let rec requiere al menos un argumento"
-  [(x,xty)] ->
-    let fty = FunTy xty rty
-    in  Decl p f fty <$> elab (SFix p (f,fty) [([x],xty)] body)
-  (x,xty):rest ->
-    elabDecl (SDeclTerm p True f [single (x,xty)] (buildFunTy rest rty)
-                    (SLam p (map single rest) body))
+  let 
+    rty' = elabType rty
+    bs'  = map elabType bs
+  in
+    DeclTerm p f (buildFunTy (expandBinders bs') rty') <$> elab (SLam p bs body)
+elabDecl (SDeclTerm p True  f bs rty body) = 
+  let 
+    rty' = elabType rty
+    bs'  = map elabType bs
+  in
+    case expandBinders bs' of
+      [] -> failPosFD4 p "let rec requiere al menos un argumento"
+      [(x,xty)] ->
+        let fty = FunTy xty rty'
+        in  DeclTerm p f fty <$> elab (SFix p (f,fty) [([x],xty)] body)
+      (x,xty):rest ->
+        elabDecl (SDeclTerm p True f [single (x,xty)] (buildFunTy rest rty')
+                        (SLam p (map single rest) body))
+elabDecl (SDeclType p v body) = DeclType p v <$> elabType body

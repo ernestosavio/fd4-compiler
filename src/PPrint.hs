@@ -43,6 +43,13 @@ freshen ns n = let cands = n : map (\i -> n ++ show i) [(0 :: Int)..]
                   (fresh : _) -> fresh
                   []          -> error "freshen: raro... todos los nombres están usados."
 
+transType :: Type -> SType
+transType NatTy = SNatTy
+transType UnitTy = SUnitTy
+transType FunTy ty1 ty2 = SFunTy <$> transType ty1 <*> transType ty2
+transType TupleTy ty1 ty2 = STupleTy <$> transType ty1 <*> transType ty2
+transType SynTy name = SType name
+
 -- | 'openAll' convierte términos locally nameless
 -- a términos fully named abriendo todos las variables de ligadura que va encontrando
 -- Debe tener cuidado de no abrir términos con nombres que ya fueron abiertos.
@@ -55,11 +62,14 @@ openAll gp _ns (V p v) = case v of
       Global x -> SV (gp p) x
 openAll gp _ns (Const p c) = SConst (gp p) c
 openAll gp ns (Lam p x ty t) =
-  let x' = freshen ns x
+  let 
+    x' = freshen ns x
+    ty' = transType ty
+    bs' = transType bs
   in case openAll gp (x':ns) (open x' t) of
        -- resugaring: fusionamos lambdas anidadas en una lista de binders
-       SLam _ bs t' -> SLam (gp p) (mergeBinders ([x'],ty) bs) t'
-       t'           -> SLam (gp p) [([x'],ty)] t'
+       SLam _ bs t' -> SLam (gp p) (mergeBinders ([x'],ty') bs') t'
+       t'           -> SLam (gp p) [([x'],ty')] t'
 openAll gp ns (App p t u) = SApp (gp p) (openAll gp ns t) (openAll gp ns u)
 openAll gp ns (Fix p f fty x xty t) =
   let
