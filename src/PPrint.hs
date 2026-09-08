@@ -243,7 +243,7 @@ t2doc at (STuple _ x y) =
 
 t2doc at (SUnaryOp _ op t) =
   parenIf at $
-  unary2doc op <+>t2doc True t
+  unary2doc op <+> t2doc True t
 
 binding2doc :: (Name, Ty) -> Doc AnsiStyle
 binding2doc (x, ty) =

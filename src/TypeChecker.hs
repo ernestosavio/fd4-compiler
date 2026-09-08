@@ -120,8 +120,8 @@ domCod tt = case getTy tt of
     FunTy d c -> return (d, c)
     _         -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (getTy tt)
 
--- | 'domCod chequea que un tipo sea función
--- | devuelve un par con el tipo del dominio y el codominio de la función
+-- | 'tyTuple' chequea que un tipo sea tupla
+-- | devuelve una tupla con los tipos de la tupla
 tyTuple :: MonadFD4 m => TTerm -> m (Ty, Ty)
 tyTuple tt = case getTy tt of
     TupleTy t1 t2 -> return (t1, t2)
