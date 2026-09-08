@@ -104,18 +104,29 @@ elab' env (SLet p True (f,rty) bs def body) = case expandBinders bs of
     elab' env (SLet p True (f, buildFunTy rest rty) [single (x,xty)]
                     (SLam p (map single rest) def) body)
 
+-- | 'elab' desugara y transforma variables ligadas en índices de de Bruijn
+-- en un término dado.
+elabType :: MonadFD4 m => SType -> m Ty
+elabType SNatTy = return NatTy
+elabType SUnitTy = return UnitTy
+elabType (STupleTy st1 st2) = TupleTy <$> elabType st1 <*> elabType st2
+elabType (SFunTy st1 st2) = FunTy <$> elabType st1 <*> elabType st2
+elabType (SType name) = FunTy <$> elabType st1 <*> elabType st2
+    
+
+
 -- | Elabora una declaración superficial, desugarando los argumentos y el
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl (SDecl p False v []  ty body) = Decl p v ty <$> elab body
-elabDecl (SDecl p False f bs rty body) =
+elabDecl (SDeclTerm p False v []  ty body) = Decl p v ty <$> elab body
+elabDecl (SDeclTerm p False f bs rty body) =
   Decl p f (buildFunTy (expandBinders bs) rty) <$> elab (SLam p bs body)
-elabDecl (SDecl p True  f bs rty body) = case expandBinders bs of
+elabDecl (SDeclTerm p True  f bs rty body) = case expandBinders bs of
   [] -> failPosFD4 p "let rec requiere al menos un argumento"
   [(x,xty)] ->
     let fty = FunTy xty rty
     in  Decl p f fty <$> elab (SFix p (f,fty) [([x],xty)] body)
   (x,xty):rest ->
-    elabDecl (SDecl p True f [single (x,xty)] (buildFunTy rest rty)
+    elabDecl (SDeclTerm p True f [single (x,xty)] (buildFunTy rest rty)
                     (SLam p (map single rest) body))

@@ -43,17 +43,30 @@ data STm info ty var =
   | SUnaryOp info UnaryOp (STm info ty var)
   deriving (Show, Functor)
 
+-- | AST de Tipos superficiales
+data STy name = 
+      SNatTy  
+    | SFunTy (STy name) (STy name)
+    | SUnitTy 
+    | STupleTy (STy name) (STy name)
+    | SType name
+    deriving (Show,Eq)
+
 -- | AST de Tipos
-data Ty =
+data Ty name =
       NatTy
-    | FunTy Ty Ty
+    | FunTy (Ty name) (Ty name)
     | UnitTy
-    | TupleTy Ty Ty
+    | TupleTy (Ty name) (Ty name)
+    | SynTy name
     deriving (Show,Eq)
 
 type Name = String
 
-type STerm = STm Pos Ty Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
+type SType = STy Name
+type Type = Ty Name
+
+type STerm = STm Pos SType Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
 data Const = 
       CNat Int 
@@ -68,22 +81,30 @@ data UnaryOp = Fst | Snd
 
 -- | Declaraciones superficiales. A diferencia de 'Decl' guardan si la
 --   declaración es recursiva, la lista de binders y el tipo de retorno declarado.
-data SDecl = SDecl
+data SDecl = SDeclTerm
   { sdeclPos     :: Pos
   , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
   , sdeclName    :: Name
-  , sdeclBinders :: [([Name], Ty)]   -- ^ multibinders (vacío si no es una función)
-  , sdeclTy      :: Ty               -- ^ tipo de retorno declarado
+  , sdeclBinders :: [([Name], SType)]   -- ^ multibinders (vacío si no es una función)
+  , sdeclTy      :: SType               -- ^ tipo de retorno declarado
   , sdeclBody    :: STerm
+  } | SDeclType 
+  { sdeclPos     :: Pos
+  , sdeclName    :: Name
+  , sdeclBodyTy    :: SType 
   }
   deriving Show
 
 -- | tipo de datos de declaraciones, parametrizado por el tipo del cuerpo de la declaración
-data Decl a = Decl
+data Decl a = DeclTerm
   { declPos  :: Pos
   , declName :: Name
   , declTy   :: Ty
   , declBody :: a
+  } | DeclType
+  { declPos  :: Pos
+  , declName :: Name
+  , declBodyTy :: Ty
   }
   deriving (Show, Functor)
 
