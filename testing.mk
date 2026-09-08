@@ -21,6 +21,7 @@
 TESTDIRS ?= tests/base
 # TESTDIRS += tests/tp1                  # tuplas y unit (TP1)
 # TESTDIRS += tests/tp1-opcional         # sinónimos de tipos (opcional del TP1)
+TESTDIRS += tests/tp2                    # inferencia de tipos H-M (TP2)
 
 # ── Backends a chequear sobre los good/ de las entregas activas ─────────────
 BACKENDS ?= eval
