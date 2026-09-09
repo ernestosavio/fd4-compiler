@@ -42,8 +42,15 @@ GOOD := $(filter-out $(EXCLUIDOS),$(GOOD))
 
 # Buscamos el ejecutable que genera cabal porque correr esto es más rápido
 # que correr 'cabal run'. También nos sirve para marcar la dependencia, y
-# no volver a correr los tests si el compilador no cambió.
-EXE	:= $(shell cabal exec whereis compiladores2026 | awk '{print $$2};')
+# no volver a correr los tests si el compilador no cambió. Usamos list-bin
+# (y no 'cabal exec whereis') porque lee el plan de dist-newstyle sin
+# resolver dependencias, así no hace falta el índice de Hackage (en el CI
+# el job de test recibe dist-newstyle como artefacto, pero puede no tener
+# la cache de cabal).
+EXE	:= $(shell cabal list-bin compiladores2026 2>/dev/null)
+ifeq ($(EXE),)
+$(error No se encontró el ejecutable del compilador; ¿está compilado? (cabal build))
+endif
 VM	:= ./vm/macc
 CC  := gcc
 CFLAGS := -lgc
