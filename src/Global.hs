@@ -15,12 +15,12 @@ import Lang
 data GlEnv = GlEnv {glbTerms :: [Decl TTerm], glbTypes :: [Decl TTerm]}
 
 -- ^ Entorno de tipado de declaraciones globales
-tyEnv :: GlEnv ->  [(Name,Ty)]
+tyEnv :: GlEnv ->  [(Name,Type)]
 tyEnv g = map (\d -> (declName d, declTy d)) (glbTerms g)
 
 -- ^ Entorno de tipado de declaraciones globales
-tyEnv :: GlEnv ->  [(Name,Ty)]
-tyEnv g = map (\d -> (declName d, declTy d)) (glbTerms g)
+synEnv :: GlEnv ->  [(Name,Type)]
+synEnv g = map (\d -> (declName d, declBodyTy d)) (glbTypes g)
 
 {-
  Tipo para representar las banderas disponibles en línea de comando.

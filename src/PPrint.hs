@@ -35,7 +35,7 @@ import Prettyprinter
       Doc,
       Pretty(pretty) )
 import MonadFD4 ( gets, MonadFD4 )
-import Global ( GlEnv(glb) )
+import Global ( GlEnv )
 
 freshen :: [Name] -> Name -> Name
 freshen ns n = let cands = n : map (\i -> n ++ show i) [(0 :: Int)..] 
@@ -296,5 +296,8 @@ ppDecl (Decl _ x ty t) = do
                         ++ map multibinding2doc bs
                         ++ [pretty ":", ty2doc rty, defColor (pretty "=")])
                    <+> nest 2 (t2doc False def))
+ppDecl (DecDeclType _ name body) = do
+  
+
                          
 

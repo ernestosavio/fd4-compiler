@@ -19,8 +19,9 @@ y la mónada 'FD4' que provee una instancia de esta clase.
 module MonadFD4 (
   FD4,
   runFD4,
-  lookupDecl,
+  lookupTermDecl,
   lookupTy,
+  lookupTySyn,
   printFD4,
   getMode,
   getOpt,
@@ -41,6 +42,8 @@ import Control.Monad.State
 import Control.Monad.Except
 import Control.Monad.Reader
 import System.IO
+import Data.Maybe (Maybe(Nothing))
+import Control.Monad (Monad(return))
 
 -- * La clase 'MonadFD4'
 
@@ -70,22 +73,61 @@ getMode = asks modo
 printFD4 :: MonadFD4 m => String -> m ()
 printFD4 = liftIO . putStrLn
 
+-- Añadimos una declaración al entorno.
 addDecl :: MonadFD4 m => Decl TTerm -> m ()
-addDecl d = modify (\s -> s { glb = d : glb s })
+addDecl d@(DeclTerm _ _ _ _) = addTermDecl d
+   where 
+      -- Añadimos una declaración de un término global al entorno. Llamarla con una declaración
+      -- de un sinónimo no tiene efecto 
+      addTermDecl :: MonadFD4 m => Decl TTerm -> m ()
+      addTermDecl d@(DeclTerm _ _ _ _) = modify (\s -> s { glbTerms = d : glbTerms s })
+      addTermDecl _                    = return ()
+addDecl d@(DeclType _ _ _)   = addSynDecl d
+   where 
+      -- Añadimos una declaración de un sinónimo al entorno. Llamarla con una declaración
+      -- de un término no tiene efecto
+      addSynDecl :: MonadFD4 m => Decl TTerm -> m ()
+      addSynDecl d@(DeclType _ _ _) = modify (\s -> s { glbTypes = d : glbTypes s })
+      addSynDecl _                  = return ()
 
-lookupDecl :: MonadFD4 m => Name -> m (Maybe TTerm)
-lookupDecl nm = do
+-- lookup de un término global
+lookupTermDecl :: MonadFD4 m => Name -> m (Maybe TTerm)
+lookupTermDecl nm = do
      s <- get
-     case filter (hasName nm) (glb s) of
-       (Decl { declBody=e }):_ -> return (Just e)
+     case filter (hasName nm) (glbTerms s) of
+       (DeclTerm { declBody=e }):_ -> return (Just e)
+       (DeclType _ _ _):_ -> return Nothing
        [] -> return Nothing
-   where hasName :: Name -> Decl a -> Bool
-         hasName nm (Decl { declName = nm' }) = nm == nm'
+   where 
+      hasName :: Name -> Decl a -> Bool
+      hasName nm (DeclTerm { declName = nm' }) = nm == nm'
+      hasName _ _                              = False
 
-lookupTy :: MonadFD4 m => Name -> m (Maybe Ty)
+-- lookup de un sinónimo
+--lookupSynDecl :: MonadFD4 m => Name -> m (Maybe Type)
+--lookupSynDecl nm = do
+--     s <- get
+--     case filter (hasName nm) (glbTypes s) of
+--       (DeclType { declBodyTy=ty }):_ -> return (Just ty)
+--       [] -> return Nothing
+--       
+--   where 
+--      hasName :: Name -> Decl a -> Bool
+--      hasName nm (DeclType { declName = nm' }) = nm == nm'
+--      hasName nm _                             = False
+
+
+-- lookup de 
+lookupTy :: MonadFD4 m => Name -> m (Maybe Type)
 lookupTy nm = do
       s <- get
       return $ lookup nm (tyEnv s)
+
+
+lookupTySyn :: MonadFD4 m => Name -> m (Maybe Type)
+lookupTySyn nm = do
+      s <- get
+      return $ lookup nm (synEnv s)
 
 failPosFD4 :: MonadFD4 m => Pos -> String -> m a
 failPosFD4 p s = throwError (ErrPos p s)

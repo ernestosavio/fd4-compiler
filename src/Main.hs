@@ -86,6 +86,10 @@ evalDecl :: MonadFD4 m => Decl TTerm -> m (Decl TTerm)
 evalDecl (Decl p x ty e) = do
     e' <- eval e
     return (Decl p x ty e')
+evalDecl (Decl p x ty e) = do
+    e' <- eval e
+    return (Decl p x ty e')
+
 
 handleDecl ::  MonadFD4 m => SDecl -> m ()
 handleDecl d = do

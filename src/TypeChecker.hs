@@ -140,3 +140,4 @@ tcDecl (Decl p n ty t) = do
                   _ <- expect ty tt
                   return (Decl p n ty tt)
         Just _  -> failPosFD4 p $ n ++" ya está declarado"
+

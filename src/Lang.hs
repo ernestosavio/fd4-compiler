@@ -58,12 +58,13 @@ data Ty name =
     | FunTy (Ty name) (Ty name)
     | UnitTy
     | TupleTy (Ty name) (Ty name)
-    | SynTy name
+    | SynTy name (Ty name)
     deriving (Show,Eq)
 
 type Name = String
 
 type SType = STy Name
+
 type Type = Ty Name
 
 type STerm = STm Pos SType Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  

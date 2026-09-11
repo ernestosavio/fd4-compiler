@@ -17,22 +17,25 @@ desugararse a un @fix@), por eso trabaja en la mónada 'MonadFD4'.
 
 module Elab ( elab, elabDecl ) where
 
+import Common   ( Pos )
 import Lang
 import Subst
-import MonadFD4 ( MonadFD4, failPosFD4 )
+import MonadFD4 ( MonadFD4, failPosFD4, lookupTySyn )
+import Control.Monad (mapM_)
+import PPrint ( ppName )
 
 -- | Aplana los multibinders: @[([x,y],σ),([z],τ)]@ pasa a @[(x,σ),(y,σ),(z,τ)]@
-expandBinders :: [([Name], Type)] -> [(Name, Type)]
+expandBinders :: [([Name], SType)] -> [(Name, SType)]
 expandBinders bs = [ (x, ty) | (xs, ty) <- bs, x <- xs ]
 
 -- | Reconstruye un binder simple como multibinder
-single :: (Name, Type) -> ([Name], Type)
+single :: (Name, SType) -> ([Name], SType)
 single (x, ty) = ([x], ty)
 
 -- | El tipo de una función a partir de sus binders y su tipo de retorno:
 -- @buildFunTy [(x,σ),(y,τ)] ρ = σ -> τ -> ρ@
-buildFunTy :: [(Name, Type)] -> Type -> Type
-buildFunTy bs rty = foldr (FunTy . snd) rty bs
+buildFunTy :: [(Name, SType)] -> SType -> SType
+buildFunTy bs rty = foldr (SFunTy . snd) rty bs
 
 -- | 'elab' desugara y transforma variables ligadas en índices de de Bruijn
 -- en un término dado.
@@ -49,29 +52,32 @@ elab' env (SV p v) =
 
 elab' _ (SConst p c) = return (Const p c)
 
-elab' env (STuple i t1 t2) = do
-                               t1' <- (elab' env t1)
-                               t2' <- (elab' env t2)
-                               return (Tuple i t1' t2')
+elab' env (STuple i t1 t2) = Tuple i <$> elab' env t1 <*> elab' env t2
 
-elab' env (SUnaryOp i op t) = (UnaryOp i op) <$> (elab' env t)
+elab' env (SUnaryOp i op t) = UnaryOp i op <$> elab' env t
 
 -- fun (x₁:τ₁) ... (xₙ:τₙ) -> t  se elabora a lambdas anidadas
 elab' env (SLam p bs t) = case expandBinders bs of
-  [] -> failPosFD4 p "fun requiere al menos un argumento"
+  []  -> failPosFD4 p "fun requiere al menos un argumento"
   bs' -> elabLam env bs'
   where
-    elabLam env' []            = elab' env' t
-    elabLam env' ((x,xty):rest) =
-      Lam p x xty . close x <$> elabLam (x:env') rest
+    elabLam env' []             = elab' env' t
+    elabLam env' ((x,xty):rest) = do
+      xty' <- elabType p xty
+      Lam p x xty' . close x <$> elabLam (x:env') rest
+        
 
 -- fix (f:τf) (x:τ) (x₁:τ₁) ... -> t: el fix abstrae solo el primer argumento,
 -- el resto se desugara a un fun dentro del cuerpo
 elab' env (SFix p (f,fty) bs t) = case expandBinders bs of
   [] -> failPosFD4 p "fix requiere al menos un argumento"
-  (x,xty):rest ->
-    let body = if null rest then t else SLam p (map single rest) t
-    in  Fix p f fty x xty . close2 f x <$> elab' (x:f:env) body
+  (x,xty):rest -> 
+    let
+      body = if null rest then t else SLam p (map single rest) t
+    in do
+          fty' <- elabType p fty
+          xty' <- elabType p xty
+          Fix p f fty' x xty' . close2 f x <$> elab' (x:f:env) body
 
 elab' env (SIfZ p c t e) = IfZ p <$> elab' env c <*> elab' env t <*> elab' env e
 -- Operadores binarios
@@ -85,8 +91,9 @@ elab' _ (SPrint i str Nothing) =
 elab' env (SApp p h a) = App p <$> elab' env h <*> elab' env a
 
 -- let (x:τ) = def in body  (forma núcleo)
-elab' env (SLet p False (v,vty) [] def body) =
-  Let p v vty <$> elab' env def <*> (close v <$> elab' (v:env) body)
+elab' env (SLet p False (v,vty) [] def body) = do
+  vty' <- elabType p vty
+  Let p v vty' <$> elab' env def <*> (close v <$> elab' (v:env) body)
 
 -- let f (x₁:τ₁) ... : τ = def in body  ≡  let f : τ₁ -> ... -> τ = fun (x₁:τ₁) ... -> def in body
 elab' env (SLet p False (f,rty) bs def body) =
@@ -95,24 +102,28 @@ elab' env (SLet p False (f,rty) bs def body) =
 -- let rec f (x:τ) : τ' = def in body  ≡  let f : τ -> τ' = fix (f : τ -> τ') (x:τ) -> def in body
 -- Con más de un argumento se reescribe al caso de un argumento:
 -- let rec f (x₁:τ₁) (x₂:τ₂) : τ = def  ≡  let rec f (x₁:τ₁) : τ₂ -> τ = fun (x₂:τ₂) -> def
-elab' env (SLet p True (f,rty) bs def body) = case expandBinders bs of
-  [] -> failPosFD4 p "let rec requiere al menos un argumento"
-  [(x,xty)] ->
-    let fty = FunTy xty rty
-    in  elab' env (SLet p False (f,fty) [] (SFix p (f,fty) [([x],xty)] def) body)
-  (x,xty):rest ->
-    elab' env (SLet p True (f, buildFunTy rest rty) [single (x,xty)]
-                    (SLam p (map single rest) def) body)
+elab' env (SLet p True (f,rty) bs def body) = 
+  case expandBinders bs of
+    [] -> failPosFD4 p "let rec requiere al menos un argumento"
+    [(x,xty)] ->
+      let fty = SFunTy xty rty
+      in  elab' env (SLet p False (f,fty) [] (SFix p (f,fty) [([x],xty)] def) body)
+    (x,xty):rest ->
+      elab' env (SLet p True (f, buildFunTy rest rty) [single (x,xty)]
+                      (SLam p (map single rest) def) body)
 
--- | 'elab' desugara y transforma variables ligadas en índices de de Bruijn
--- en un término dado.
-elabType :: MonadFD4 m => SType -> m Type
-elabType SNatTy = return NatTy
-elabType SUnitTy = return UnitTy
-elabType (STupleTy st1 st2) = TupleTy <$> elabType st1 <*> elabType st2
-elabType (SFunTy st1 st2) = FunTy <$> elabType st1 <*> elabType st2
-elabType (SType name) = FunTy <$> elabType st1 <*> elabType st2
-elabType (SType name) = SynTy <$> name
+
+-- | 'elabType' transforma un tipo superficial del lenguaje en un tipo core
+elabType :: MonadFD4 m => Pos -> SType -> m Type
+elabType _ SNatTy = return NatTy
+elabType _ SUnitTy = return UnitTy
+elabType _ (STupleTy st1 st2) = TupleTy <$> elabType st1 <*> elabType st2
+elabType _ (SFunTy st1 st2) = FunTy <$> elabType st1 <*> elabType st2
+elabType p (SType name) = do
+  synTy <- lookupTySyn name
+  case synTy of
+    Nothing -> failPosFD4 p $ "Sinónimo no declarado " ++ ppName name
+    Just ty -> return (SynTy name ty)
     
 
 
@@ -140,4 +151,4 @@ elabDecl (SDeclTerm p True  f bs rty body) =
       (x,xty):rest ->
         elabDecl (SDeclTerm p True f [single (x,xty)] (buildFunTy rest rty')
                         (SLam p (map single rest) body))
-elabDecl (SDeclType p v body) = DeclType p v <$> elabType body
+elabDecl (SDeclType p v body) = DeclType p v <$> elabType p body
