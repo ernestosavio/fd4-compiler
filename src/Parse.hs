@@ -36,8 +36,8 @@ langDef :: LanguageDef u
 langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
-                           "ifz", "print","Nat","type"],
-         reservedOpNames = ["->",":","=","+","-"]
+                           "ifz", "print","Nat","type", "Unit", "fst", "snd"],
+         reservedOpNames = ["->",":","=","+","-", "*"]
         }
 
 whiteSpace :: P ()
@@ -51,6 +51,9 @@ stringLiteral = Tok.stringLiteral lexer
 
 parens :: P a -> P a
 parens = Tok.parens lexer
+
+symbol :: String -> P String 
+symbol = Tok.symbol lexer
 
 identifier :: P String
 identifier = Tok.identifier lexer
@@ -83,21 +86,32 @@ getPos = do pos <- getPosition
 
 tyatom :: P Ty
 tyatom = (reserved "Nat" >> return NatTy)
+         <|> (reserved "Unit" >> return UnitTy)
          <|> parens typeP
 
+
+typeP' :: P Ty
+typeP' = try (do x <- tyatom
+                 reservedOp "*"
+                 y <- typeP'
+                 return (TupleTy x y))
+         <|> tyatom
+
 typeP :: P Ty
-typeP = try (do 
-          x <- tyatom
-          reservedOp "->"
-          y <- typeP
-          return (FunTy x y))
-      <|> tyatom
+typeP = try (do x <- typeP'
+                reservedOp "->"
+                y <- typeP
+                return (FunTy x y))
+        <|> typeP' 
           
 const :: P Const
 const = CNat <$> num
 
--- El argumento es opcional: un @print "msg"@ sin aplicar es azúcar para
--- @fun (x:Nat) -> print "msg" x@ (se η-expande en la elaboración).
+-- La etiqueta y el argumento son opcionales: un @print "msg"@ (o un @print@
+-- pelado) sin aplicar es azúcar para @fun (x:Nat) -> print "msg" x@ (se
+-- η-expande en la elaboración). El argumento debe ser atómico, y print no
+-- es un átomo: dentro de otra expresión va entre paréntesis, p. ej.
+-- @print "a" (print "b" 3)@ o @g (print)@.
 printOp :: P STerm
 printOp = do
   i <- getPos
@@ -110,17 +124,56 @@ binary :: String -> BinaryOp -> Assoc -> Operator String () Identity STerm
 binary s f = Ex.Infix (reservedOp s >> return (SBinaryOp NoPos f))
 
 table :: [[Operator String () Identity STerm]]
-table = [[binary "+" Add Ex.AssocLeft,
-          binary "-" Sub Ex.AssocLeft]]
+table = [[binary "+" Add Ex.AssocLeft, 
+          binary "-" Sub Ex.AssocLeft]
+        ]
 
 expr :: P STerm
 expr = Ex.buildExpressionParser table tm
 
+atomParens :: P STerm
+atomParens = do
+               i <- getPos
+               _ <- symbol "("
+               f <- atomParens'
+               _ <- symbol ")"
+               return (f i)
+  where
+    atomParens' :: P (Pos -> STerm)
+    atomParens' = do t1 <- expr
+                     (do _  <- symbol "," 
+                         t2 <- expr 
+                         return (\p -> STuple p t1 t2)
+                      <|> return (\_ -> t1))
+                  <|> return (\p -> SConst p CUnit)
+
 atom :: P STerm
 atom =     (flip SConst <$> const <*> getPos)
        <|> flip SV <$> var <*> getPos
-       <|> parens expr
-       <|> printOp
+       -- <|> parens expr
+       <|> atomParens
+       -- <|> printOp
+
+tupleProyection :: P STerm
+tupleProyection = do i   <- getPos
+                     pOp <- proyectOp
+                     t   <- atom
+                     return (SUnaryOp i pOp t)
+  where 
+    pFst :: P UnaryOp
+    pFst = do reserved "fst"
+              return Fst
+
+    pSnd :: P UnaryOp
+    pSnd = do reserved "snd"
+              return Snd
+
+    proyectOp :: P UnaryOp
+    proyectOp = pFst <|> pSnd 
+
+
+preAtom :: P STerm
+preAtom = tupleProyection <|> atom
 
 -- parsea un par (variable : tipo)
 binding :: P (Name, Ty)
@@ -152,9 +205,11 @@ lam = do i <- getPos
 -- Nota el parser app también parsea un solo atom.
 app :: P STerm
 app = do i <- getPos
-         f <- atom
-         args <- many atom
+         f <- preAtom
+         args <- many preAtom
          return (foldl (SApp i) f args)
+
+
 
 ifz :: P STerm
 ifz = do i <- getPos

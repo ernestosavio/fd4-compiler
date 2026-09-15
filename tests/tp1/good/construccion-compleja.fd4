@@ -1,0 +1,7 @@
+# Construcción compleja en FD4
+let complex : (Unit -> Nat) * (Nat -> Nat) * (Nat * Nat -> Nat) * Unit =
+  ((fun (x : Unit) -> 5), ((fun (y : Nat) -> y + 5), ((fun (p : Nat * Nat) -> fst p + snd p), ())))
+let r : Nat = print "resultado = "
+  ((fst (snd (snd complex)))
+     ((fst complex) (snd (snd (snd complex))),
+      (fst (snd complex)) ((fst complex) (snd (snd (snd complex))))))

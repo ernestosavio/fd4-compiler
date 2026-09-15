@@ -18,9 +18,14 @@ import MonadFD4 ( MonadFD4, lookupDecl, failFD4, printFD4 )
 import PPrint ( ppName, pp )
 
 -- | Semántica de operadores binarios
-semOp :: BinaryOp -> Int -> Int -> Int
-semOp Add x y=  x + y
-semOp Sub x y = max 0 (x - y)
+semBinOp :: BinaryOp -> Int -> Int -> Int
+semBinOp Add x y=  x + y
+semBinOp Sub x y = max 0 (x - y)
+
+semUnOp :: UnaryOp -> Tm info var -> Tm info var
+semUnOp Fst (Tuple _ t1 _) = t1
+semUnOp Snd (Tuple _ _ t2) = t2
+semUnOp _ _ = abort $ "Error de tipo en runtime!: UnaryOp "
 
 -- | Evaluador de términos CBV
 eval ::  MonadFD4 m => TTerm -> m TTerm
@@ -46,12 +51,14 @@ eval (Print _p str t) = do
         case te of
           Const _ (CNat n) -> do printFD4 (str++show n)
                                  return te
-          _                -> abort "Error de tipo en runtime! : Print"
+          _                -> do pt <- pp te 
+                                 abort $ "Error de tipo en runtime! : Print " ++ pt
+
 eval (BinaryOp p op t u) = do
         te <- eval t
         ue <- eval u
         case (te,ue) of
-          (Const _ (CNat n), Const _ (CNat m)) -> return $ Const p (CNat (semOp op n m))
+          (Const _ (CNat n), Const _ (CNat m)) -> return $ Const p (CNat (semBinOp op n m))
           _       -> do pt <- pp te
                         abort $ "Error de tipo en runtime!: BinaryOp "++ pt
 eval (IfZ _p c t e) = do
@@ -63,6 +70,13 @@ eval (IfZ _p c t e) = do
 eval (Let _ _ _ m n) = do
     v <- eval m
     eval (subst v n)
+eval (Tuple p t1 t2) = do
+        tt1 <- eval t1
+        tt2 <- eval t2
+        return (Tuple p tt1 tt2)
+eval (UnaryOp _p op t) = do
+        tt <- eval t
+        return (semUnOp op tt)
 
 -- nada más para reducir
 eval t = return t

@@ -49,6 +49,13 @@ elab' env (SV p v) =
 
 elab' _ (SConst p c) = return (Const p c)
 
+elab' env (STuple i t1 t2) = do
+                               t1' <- (elab' env t1)
+                               t2' <- (elab' env t2)
+                               return (Tuple i t1' t2')
+
+elab' env (SUnaryOp i op t) = (UnaryOp i op) <$> (elab' env t)
+
 -- fun (x₁:τ₁) ... (xₙ:τₙ) -> t  se elabora a lambdas anidadas
 elab' env (SLam p bs t) = case expandBinders bs of
   [] -> failPosFD4 p "fun requiere al menos un argumento"

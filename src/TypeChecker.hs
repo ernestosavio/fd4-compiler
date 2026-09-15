@@ -18,6 +18,7 @@ import MonadFD4
 import PPrint
 import Subst
 import Control.Monad ( when )
+import Foreign (allocaArray0)
 
 
 -- | 'tc' chequea y devuelve el tipo de un término 
@@ -34,6 +35,7 @@ tc (V p (Global n)) bs = case lookup n bs of
                            Nothing -> failPosFD4 p $ "Variable no declarada "++ppName n
                            Just ty -> return (V (p,ty) (Global n))
 tc (Const p (CNat n)) _ = return (Const (p,NatTy) (CNat n))
+tc (Const p CUnit) _ = return (Const (p, UnitTy) CUnit)
 tc (Print p str t) bs = do 
       tt <- tc t bs
       _ <- expect NatTy tt
@@ -75,6 +77,22 @@ tc (BinaryOp p op t u) bs = do
          tu <- tc u bs
          _ <- expect NatTy tu
          return (BinaryOp (p,NatTy) op tt tu)
+tc (UnaryOp p op t) bs = do
+         tt <- tc t bs
+         ty <- case op of
+                 Fst -> do
+                          (t1, _) <- tyTuple tt
+                          return t1
+                 Snd -> do
+                          (_, t2) <- tyTuple tt 
+                          return t2
+         return (UnaryOp (p,ty) op tt)
+tc (Tuple p t1 t2) bs = do
+         tt1 <- tc t1 bs
+         tt2 <- tc t2 bs
+         let typeFirst = getTy tt1
+         let typeSnd = getTy tt2
+         return (Tuple (p, TupleTy typeFirst typeSnd) tt1 tt2)
 
 -- | @'typeError' t s@ lanza un error de tipo para el término @t@ 
 typeError :: MonadFD4 m => TTerm   -- ^ término que se está chequeando  
@@ -101,6 +119,13 @@ domCod :: MonadFD4 m => TTerm -> m (Ty, Ty)
 domCod tt = case getTy tt of
     FunTy d c -> return (d, c)
     _         -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (getTy tt)
+
+-- | 'tyTuple' chequea que un tipo sea tupla
+-- | devuelve una tupla con los tipos de la tupla
+tyTuple :: MonadFD4 m => TTerm -> m (Ty, Ty)
+tyTuple tt = case getTy tt of
+    TupleTy t1 t2 -> return (t1, t2)
+    _         -> typeError tt $ "Se esperaba un tipo tupla, pero se obtuvo: " ++ ppTy (getTy tt)
 
 -- | 'tcDecl' chequea el tipo de una declaración contra el tipo declarado
 -- y la agrega al entorno de tipado de declaraciones globales
