@@ -117,8 +117,8 @@ elab' env (SLet p True (f,rty) bs def body) =
 elabType :: MonadFD4 m => Pos -> SType -> m Type
 elabType _ SNatTy = return NatTy
 elabType _ SUnitTy = return UnitTy
-elabType _ (STupleTy st1 st2) = TupleTy <$> elabType st1 <*> elabType st2
-elabType _ (SFunTy st1 st2) = FunTy <$> elabType st1 <*> elabType st2
+elabType p (STupleTy st1 st2) = TupleTy <$> elabType p st1 <*> elabType p st2
+elabType p (SFunTy st1 st2) = FunTy <$> elabType p st1 <*> elabType p st2
 elabType p (SType name) = do
   synTy <- lookupTySyn name
   case synTy of
@@ -131,24 +131,22 @@ elabType p (SType name) = do
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl (SDeclTerm p False v []  ty body) = DeclTerm p v <$> elabType ty <*> elab body
+elabDecl (SDeclTerm p False v []  ty body) = DeclTerm p v <$> elabType p ty <*> elab body
 elabDecl (SDeclTerm p False f bs rty body) =
   let 
-    rty' = elabType rty
-    bs'  = map elabType bs
+    bs' = expandBinders bs
+    tty = buildFunTy bs' rty
   in
-    DeclTerm p f (buildFunTy (expandBinders bs') rty') <$> elab (SLam p bs body)
-elabDecl (SDeclTerm p True  f bs rty body) = 
-  let 
-    rty' = elabType rty
-    bs'  = map elabType bs
-  in
-    case expandBinders bs' of
+    DeclTerm p f <$> elabType p tty <*> elab (SLam p bs body)
+
+elabDecl (SDeclTerm p True f bs rty body) = case expandBinders bs of
       [] -> failPosFD4 p "let rec requiere al menos un argumento"
       [(x,xty)] ->
-        let fty = FunTy xty rty'
-        in  DeclTerm p f fty <$> elab (SFix p (f,fty) [([x],xty)] body)
+        let 
+          fty  = SFunTy xty rty -- Necesito crear el tipo para usarlo en SFix
+        in  DeclTerm p f <$> elabType p fty <*> elab (SFix p (f,fty) [([x],xty)] body) -- fty' :: Type y fty, xty :: SType
       (x,xty):rest ->
-        elabDecl (SDeclTerm p True f [single (x,xty)] (buildFunTy rest rty')
+        elabDecl (SDeclTerm p True f [single (x,xty)] (buildFunTy rest rty)
                         (SLam p (map single rest) body))
+
 elabDecl (SDeclType p v body) = DeclType p v <$> elabType p body

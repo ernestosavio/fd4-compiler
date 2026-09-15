@@ -278,10 +278,19 @@ declType :: P SDecl
 declType = do
     i <- getPos
     reserved "type"
-    name <- tyIdentifier
+    name <- parseSynName
     reservedOp "="
     ty <- typeP
     return (SDeclType i name ty)
+
+  where 
+    parseSynName :: P String 
+    parseSynName = do 
+      nm <- tyIdentifier
+      case nm of
+        "Nat"  -> parserFail "definición de un sinónimo con nombre 'Nat'"
+        "Unit" -> parserFail "definición de un sinónimo con nombre 'Unit'"
+        _      -> return nm
 
 decl :: P SDecl
 decl = declType <|> declTerm

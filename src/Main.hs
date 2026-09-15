@@ -83,12 +83,10 @@ parseIO filename p x = case runP p x filename of
                   Right r -> return r
 
 evalDecl :: MonadFD4 m => Decl TTerm -> m (Decl TTerm)
-evalDecl (Decl p x ty e) = do
+evalDecl (DeclTerm p x ty e) = do
     e' <- eval e
-    return (Decl p x ty e')
-evalDecl (Decl p x ty e) = do
-    e' <- eval e
-    return (Decl p x ty e')
+    return (DeclTerm p x ty e')
+evalDecl dl = return dl
 
 
 handleDecl ::  MonadFD4 m => SDecl -> m ()

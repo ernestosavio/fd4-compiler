@@ -59,7 +59,7 @@ data Ty name =
     | UnitTy
     | TupleTy (Ty name) (Ty name)
     | SynTy name (Ty name)
-    deriving (Show,Eq)
+    deriving Show
 
 type Name = String
 
@@ -200,3 +200,27 @@ freeVars tm = nubSort $ go tm [] where
   go (Let _ _ _ e (Sc1 t)     ) xs = go e (go t xs)
   go (Tuple _ t1 t2           ) xs = go t1 $ go t2 xs
   go (UnaryOp _ _ t           ) xs = go t xs
+
+
+equivalentTypes :: Type -> Type -> Bool
+equivalentTypes (SynTy _ ty) ty'           = equivalentTypes ty ty'
+equivalentTypes ty' (SynTy _ ty)           = equivalentTypes ty ty'
+equivalentTypes ty ty'                     = equivalentTypes' ty ty'
+  where 
+    equivalentTypes' :: Type -> Type -> Bool
+    equivalentTypes' NatTy NatTy                           = True
+    equivalentTypes' NatTy _                               = False
+    equivalentTypes' UnitTy UnitTy                         = True 
+    equivalentTypes' UnitTy _                              = False
+    equivalentTypes' (FunTy ty1 ty2) (FunTy ty1' ty2')     = (equivalentTypes ty1 ty1') && (equivalentTypes ty2 ty2')
+    equivalentTypes' (FunTy _ _) _                         = False
+    equivalentTypes' (TupleTy ty1 ty2) (TupleTy ty1' ty2') = (equivalentTypes ty1 ty1') && (equivalentTypes ty2 ty2')
+    equivalentTypes' (TupleTy _ _) _                       = False
+    equivalentTypes' _ _                                   = False
+
+transType :: Type -> SType
+transType NatTy             = SNatTy
+transType UnitTy            = SUnitTy
+transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)
+transType (TupleTy ty1 ty2) = STupleTy (transType ty1) (transType ty2)
+transType (SynTy name _)    = SType name
