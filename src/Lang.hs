@@ -43,17 +43,31 @@ data STm info ty var =
   | SUnaryOp info UnaryOp (STm info ty var)
   deriving (Show, Functor)
 
--- | AST de Tipos
-data Ty =
-      NatTy
-    | FunTy Ty Ty
-    | UnitTy
-    | TupleTy Ty Ty
+-- | AST de Tipos superficiales
+data STy name = 
+      SNatTy  
+    | SFunTy (STy name) (STy name)
+    | SUnitTy 
+    | STupleTy (STy name) (STy name)
+    | SType name
     deriving (Show,Eq)
+
+-- | AST de Tipos
+data Ty name =
+      NatTy
+    | FunTy (Ty name) (Ty name)
+    | UnitTy
+    | TupleTy (Ty name) (Ty name)
+    | SynTy name (Ty name)
+    deriving Show
 
 type Name = String
 
-type STerm = STm Pos Ty Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
+type SType = STy Name
+
+type Type = Ty Name
+
+type STerm = STm Pos SType Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
 data Const = 
       CNat Int 
@@ -68,22 +82,30 @@ data UnaryOp = Fst | Snd
 
 -- | Declaraciones superficiales. A diferencia de 'Decl' guardan si la
 --   declaración es recursiva, la lista de binders y el tipo de retorno declarado.
-data SDecl = SDecl
+data SDecl = SDeclTerm
   { sdeclPos     :: Pos
   , sdeclRec     :: Bool             -- ^ ¿es un @let rec@?
   , sdeclName    :: Name
-  , sdeclBinders :: [([Name], Ty)]   -- ^ multibinders (vacío si no es una función)
-  , sdeclTy      :: Ty               -- ^ tipo de retorno declarado
+  , sdeclBinders :: [([Name], SType)]   -- ^ multibinders (vacío si no es una función)
+  , sdeclTy      :: SType               -- ^ tipo de retorno declarado
   , sdeclBody    :: STerm
+  } | SDeclType 
+  { sdeclPos     :: Pos
+  , sdeclName    :: Name
+  , sdeclBodyTy    :: SType 
   }
   deriving Show
 
 -- | tipo de datos de declaraciones, parametrizado por el tipo del cuerpo de la declaración
-data Decl a = Decl
+data Decl a = DeclTerm
   { declPos  :: Pos
   , declName :: Name
-  , declTy   :: Ty
+  , declTy   :: Type
   , declBody :: a
+  } | DeclType
+  { declPos  :: Pos
+  , declName :: Name
+  , declBodyTy :: Type
   }
   deriving (Show, Functor)
 
@@ -94,20 +116,20 @@ data Decl a = Decl
 data Tm info var =
     V info var
   | Const info Const
-  | Lam info Name Ty (Scope info var)
+  | Lam info Name Type (Scope info var)
   | App info (Tm info var) (Tm info var)
   | Print info String (Tm info var)
   | BinaryOp info BinaryOp (Tm info var) (Tm info var)
-  | Fix info Name Ty Name Ty (Scope2 info var)
+  | Fix info Name Type Name Type (Scope2 info var)
   | IfZ info (Tm info var) (Tm info var) (Tm info var)
-  | Let info Name Ty (Tm info var)  (Scope info var)
+  | Let info Name Type (Tm info var)  (Scope info var)
   | Tuple info (Tm info var) (Tm info var)
   | UnaryOp info UnaryOp (Tm info var)
   deriving (Show, Functor)
 
 
 type Term = Tm Pos Var       -- ^ 'Tm' con índices de De Bruijn como variables ligadas, y nombres para libres y globales, guarda posición
-type TTerm = Tm (Pos,Ty) Var -- ^ 'Tm' con índices de De Bruijn como variables ligadas, y nombres para libres y globales, guarda posición y tipo
+type TTerm = Tm (Pos,Type) Var -- ^ 'Tm' con índices de De Bruijn como variables ligadas, y nombres para libres y globales, guarda posición y tipo
 
 type Module = [Decl TTerm]
 data Var =
@@ -142,7 +164,7 @@ getInfo (BinaryOp i _ _ _) = i
 getInfo (Tuple i _ _) = i
 getInfo (UnaryOp i _ _) = i
 
-getTy :: TTerm -> Ty
+getTy :: TTerm -> Type
 getTy = snd . getInfo
 
 getPos :: TTerm -> Pos
@@ -178,3 +200,27 @@ freeVars tm = nubSort $ go tm [] where
   go (Let _ _ _ e (Sc1 t)     ) xs = go e (go t xs)
   go (Tuple _ t1 t2           ) xs = go t1 $ go t2 xs
   go (UnaryOp _ _ t           ) xs = go t xs
+
+
+equivalentTypes :: Type -> Type -> Bool
+equivalentTypes (SynTy _ ty) ty'           = equivalentTypes ty ty'
+equivalentTypes ty' (SynTy _ ty)           = equivalentTypes ty ty'
+equivalentTypes ty ty'                     = equivalentTypes' ty ty'
+  where 
+    equivalentTypes' :: Type -> Type -> Bool
+    equivalentTypes' NatTy NatTy                           = True
+    equivalentTypes' NatTy _                               = False
+    equivalentTypes' UnitTy UnitTy                         = True 
+    equivalentTypes' UnitTy _                              = False
+    equivalentTypes' (FunTy ty1 ty2) (FunTy ty1' ty2')     = (equivalentTypes ty1 ty1') && (equivalentTypes ty2 ty2')
+    equivalentTypes' (FunTy _ _) _                         = False
+    equivalentTypes' (TupleTy ty1 ty2) (TupleTy ty1' ty2') = (equivalentTypes ty1 ty1') && (equivalentTypes ty2 ty2')
+    equivalentTypes' (TupleTy _ _) _                       = False
+    equivalentTypes' _ _                                   = False
+
+transType :: Type -> SType
+transType NatTy             = SNatTy
+transType UnitTy            = SUnitTy
+transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)
+transType (TupleTy ty1 ty2) = STupleTy (transType ty1) (transType ty2)
+transType (SynTy name _)    = SType name

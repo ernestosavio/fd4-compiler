@@ -84,24 +84,24 @@ getPos :: P Pos
 getPos = do pos <- getPosition
             return $ Pos (sourceLine pos) (sourceColumn pos)
 
-tyatom :: P Ty
-tyatom = (reserved "Nat" >> return NatTy)
-         <|> (reserved "Unit" >> return UnitTy)
+tyatom :: P SType
+tyatom = (reserved "Nat" >> return SNatTy)
+         <|> (reserved "Unit" >> return SUnitTy)
+         <|> (SType <$> tyIdentifier)
          <|> parens typeP
 
-
-typeP' :: P Ty
+typeP' :: P SType
 typeP' = try (do x <- tyatom
                  reservedOp "*"
                  y <- typeP'
-                 return (TupleTy x y))
+                 return (STupleTy x y))
          <|> tyatom
 
-typeP :: P Ty
+typeP :: P SType
 typeP = try (do x <- typeP'
                 reservedOp "->"
                 y <- typeP
-                return (FunTy x y))
+                return (SFunTy x y))
         <|> typeP' 
           
 const :: P Const
@@ -176,14 +176,14 @@ preAtom :: P STerm
 preAtom = tupleProyection <|> atom
 
 -- parsea un par (variable : tipo)
-binding :: P (Name, Ty)
+binding :: P (Name, SType)
 binding = do v <- var
              reservedOp ":"
              ty <- typeP
              return (v, ty)
 
 -- parsea un multibinder entre paréntesis: (x y z : tipo)
-multibinding :: P ([Name], Ty)
+multibinding :: P ([Name], SType)
 multibinding = parens $
   do vs <- many1 var
      reservedOp ":"
@@ -191,7 +191,7 @@ multibinding = parens $
      return (vs, ty)
 
 -- parsea una lista (posiblemente vacía) de multibinders
-binders :: P [([Name], Ty)]
+binders :: P [([Name], SType)]
 binders = many multibinding
 
 lam :: P STerm
@@ -235,7 +235,7 @@ fix = do i <- getPos
 --   let (x : τ) = ...            (forma núcleo)
 --   let [rec] x : τ = ...
 --   let [rec] f (x y : σ) (z : σ') : τ = ...
-letHead :: P (Bool, (Name, Ty), [([Name], Ty)])
+letHead :: P (Bool, (Name, SType), [([Name], SType)])
 letHead = do
   isRec <- option False (True <$ reserved "rec")
   core isRec <|> sugared isRec
@@ -265,14 +265,36 @@ tm = app <|> lam <|> ifz <|> printOp <|> fix <|> letexp
 
 -- | Parser de declaraciones. El tipo declarado es obligatorio:
 -- no se aceptan declaraciones sin tipo (@let x = t@).
-decl :: P SDecl
-decl = do
+declTerm :: P SDecl
+declTerm = do
      i <- getPos
      reserved "let"
      (isRec, (v, ty), bs) <- letHead
      reservedOp "="
      t <- expr
-     return (SDecl i isRec v bs ty t)
+     return (SDeclTerm i isRec v bs ty t)
+
+declType :: P SDecl
+declType = do
+    i <- getPos
+    reserved "type"
+    name <- parseSynName
+    reservedOp "="
+    ty <- typeP
+    return (SDeclType i name ty)
+
+  where 
+    parseSynName :: P String 
+    parseSynName = do 
+      nm <- tyIdentifier
+      case nm of
+        "Nat"  -> parserFail "definición de un sinónimo con nombre 'Nat'"
+        "Unit" -> parserFail "definición de un sinónimo con nombre 'Unit'"
+        _      -> return nm
+
+decl :: P SDecl
+decl = declType <|> declTerm
+
 
 -- | Parser de programas (listas de declaraciones)
 program :: P [SDecl]

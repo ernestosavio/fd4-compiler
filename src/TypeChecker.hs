@@ -19,13 +19,14 @@ import PPrint
 import Subst
 import Control.Monad ( when )
 import Foreign (allocaArray0)
+import Data.Maybe (Maybe(Nothing))
 
 
 -- | 'tc' chequea y devuelve el tipo de un término 
 -- Si el término no está bien tipado, lanza un error
 -- usando la interfaz de las mónadas @MonadFD4@.
-tc :: MonadFD4 m => Term         -- ^ término a chequear
-                 -> [(Name,Ty)]  -- ^ entorno de tipado
+tc :: MonadFD4 m => Term           -- ^ término a chequear
+                 -> [(Name,Type)]  -- ^ entorno de tipado (términos)
                  -> m TTerm        -- ^ tipo del término
 tc (V p (Bound _)) _ = failPosFD4 p "typecheck: No deberia haber variables Bound"
 tc (V p (Free n)) bs = case lookup n bs of
@@ -59,7 +60,7 @@ tc (App p t u) bs = do
          return (App (p,cod) tt tu)
 tc (Fix p f fty x xty t) bs = do
          (dom, cod) <- domCod (V (p,fty) (Free f))
-         when (dom /= xty) $ do
+         when (not (equivalentTypes dom xty)) $ do
            failPosFD4 p "El tipo del argumento de un fixpoint debe coincidir con el \
                         \dominio del tipo de la función"
          let t' = open2 f x t
@@ -104,33 +105,50 @@ typeError t s = do
  
 -- | 'expect' chequea que el tipo esperado sea igual al que se obtuvo
 -- y lanza un error si no lo es.
-expect :: MonadFD4 m => Ty    -- ^ tipo esperado
+expect :: MonadFD4 m => Type  -- ^ tipo esperado
                      -> TTerm
                      -> m TTerm
-expect ty tt = let ty' = getTy tt
-               in if ty == ty' then return tt 
-                               else typeError tt $ 
-              "Tipo esperado: "++ ppTy ty
-            ++"\npero se obtuvo: "++ ppTy ty'
+expect ty tt = let 
+                ty' = getTy tt
+               in 
+                if equivalentTypes ty ty'
+                then return tt 
+                else typeError tt $ "Tipo esperado: "++ ppTy (transType ty) ++"\npero se obtuvo: "++ ppTy (transType ty')
 
 -- | 'domCod chequea que un tipo sea función
 -- | devuelve un par con el tipo del dominio y el codominio de la función
-domCod :: MonadFD4 m => TTerm -> m (Ty, Ty)
+domCod :: MonadFD4 m => TTerm -> m (Type, Type)
 domCod tt = case getTy tt of
-    FunTy d c -> return (d, c)
-    _         -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (getTy tt)
+    FunTy d c     -> return (d, c)
+    SynTy _ ty    -> case domCod' ty of
+                       Nothing       -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (transType (getTy tt))
+                       Just (t1, t2) -> return (t1, t2)
+    _             -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (transType (getTy tt))
+  where
+    domCod' :: Type -> Maybe (Type, Type)
+    domCod' (FunTy ty1 ty2)  = Just (ty1, ty2)
+    domCod' (SynTy _ ty1)    = domCod' ty1
+    domCod' _                = Nothing
 
 -- | 'tyTuple' chequea que un tipo sea tupla
 -- | devuelve una tupla con los tipos de la tupla
-tyTuple :: MonadFD4 m => TTerm -> m (Ty, Ty)
+tyTuple :: MonadFD4 m => TTerm -> m (Type, Type)
 tyTuple tt = case getTy tt of
     TupleTy t1 t2 -> return (t1, t2)
-    _         -> typeError tt $ "Se esperaba un tipo tupla, pero se obtuvo: " ++ ppTy (getTy tt)
+    SynTy _ ty    -> case tyTuple' ty of
+                       Nothing       -> typeError tt $ "Se esperaba un tipo tupla, pero se obtuvo: " ++ ppTy (transType (getTy tt))
+                       Just (t1, t2) -> return (t1, t2)
+    _             -> typeError tt $ "Se esperaba un tipo tupla, pero se obtuvo: " ++ ppTy (transType (getTy tt))
+  where
+    tyTuple' :: Type -> Maybe (Type, Type)
+    tyTuple' (TupleTy ty1 ty2) = Just (ty1, ty2)
+    tyTuple' (SynTy _ ty1)     = tyTuple' ty1
+    tyTuple' _                 = Nothing
 
 -- | 'tcDecl' chequea el tipo de una declaración contra el tipo declarado
 -- y la agrega al entorno de tipado de declaraciones globales
 tcDecl :: MonadFD4 m  => Decl Term -> m (Decl TTerm)
-tcDecl (Decl p n ty t) = do
+tcDecl (DeclTerm p n ty t) = do
     --chequear si el nombre ya está declarado
     mty <- lookupTy n
     case mty of
@@ -138,5 +156,11 @@ tcDecl (Decl p n ty t) = do
                   s <- get
                   tt <- tc t (tyEnv s)
                   _ <- expect ty tt
-                  return (Decl p n ty tt)
+                  return (DeclTerm p n ty tt)
+        Just _  -> failPosFD4 p $ n ++" ya está declarado"
+tcDecl (DeclType p n ty) = do
+    --chequear si el nombre ya está declarado
+    sty <- lookupTySyn n
+    case sty of
+        Nothing -> return (DeclType p n ty)
         Just _  -> failPosFD4 p $ n ++" ya está declarado"
