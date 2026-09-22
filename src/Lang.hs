@@ -49,7 +49,8 @@ data STy name =
     | SFunTy (STy name) (STy name)
     | SUnitTy 
     | STupleTy (STy name) (STy name)
-    | SType name
+--    | SVarTy name
+    | SSynTy name
     deriving (Show,Eq)
 
 -- | AST de Tipos
@@ -58,6 +59,7 @@ data Ty name =
     | FunTy (Ty name) (Ty name)
     | UnitTy
     | TupleTy (Ty name) (Ty name)
+    | VarTy name
     | SynTy name (Ty name)
     deriving Show
 
@@ -67,7 +69,7 @@ type SType = STy Name
 
 type Type = Ty Name
 
-type STerm = STm Pos SType Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
+type STerm = STm Pos (Maybe SType) Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
 data Const = 
       CNat Int 
@@ -79,6 +81,14 @@ data BinaryOp = Add | Sub
 
 data UnaryOp = Fst | Snd
   deriving Show
+
+data TyScheme' name ty = Forall [name] ty
+
+type TyScheme = TyScheme' Name Type
+
+monoTy :: Type -> TyScheme
+monoTy = Forall []
+
 
 -- | Declaraciones superficiales. A diferencia de 'Decl' guardan si la
 --   declaración es recursiva, la lista de binders y el tipo de retorno declarado.
@@ -223,4 +233,4 @@ transType NatTy             = SNatTy
 transType UnitTy            = SUnitTy
 transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)
 transType (TupleTy ty1 ty2) = STupleTy (transType ty1) (transType ty2)
-transType (SynTy name _)    = SType name
+transType (SynTy name _)    = SSynTy name

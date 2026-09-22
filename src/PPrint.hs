@@ -165,7 +165,7 @@ ty2doc SUnitTy                       = typeColor (pretty "Unit")
 ty2doc (STupleTy x@(STupleTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"), ty2doc y]
 ty2doc (STupleTy x@(SFunTy _ _) y)   = sep [parens (ty2doc x), typeOpColor (pretty "*"), ty2doc y]
 ty2doc (STupleTy x y)                = sep [ty2doc x, typeOpColor (pretty "*"), ty2doc y]
-ty2doc (SType name)                  = name2doc name
+ty2doc (SSynTy name)                  = name2doc name
 
 -- | Pretty printer para tipos (String)
 ppTy :: SType -> String

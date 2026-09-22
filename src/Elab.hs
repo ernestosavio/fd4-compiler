@@ -119,7 +119,7 @@ elabType _ SNatTy = return NatTy
 elabType _ SUnitTy = return UnitTy
 elabType p (STupleTy st1 st2) = TupleTy <$> elabType p st1 <*> elabType p st2
 elabType p (SFunTy st1 st2) = FunTy <$> elabType p st1 <*> elabType p st2
-elabType p (SType name) = do
+elabType p (SSynTy name) = do
   synTy <- lookupTySyn name
   case synTy of
     Nothing -> failPosFD4 p $ "Sinónimo no declarado " ++ ppName name

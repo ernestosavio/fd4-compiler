@@ -87,7 +87,7 @@ getPos = do pos <- getPosition
 tyatom :: P SType
 tyatom = (reserved "Nat" >> return SNatTy)
          <|> (reserved "Unit" >> return SUnitTy)
-         <|> (SType <$> tyIdentifier)
+         <|> (SSynTy <$> tyIdentifier)
          <|> parens typeP
 
 typeP' :: P SType

@@ -28,6 +28,8 @@ module MonadFD4 (
   failPosFD4,
   failFD4,
   addDecl,
+  addCont,
+  getNewVarName,
   catchErrors,
   MonadFD4,
   module Control.Monad.Except,
@@ -63,6 +65,16 @@ y otras operaciones derivadas de ellas, como por ejemplo
    - @gets :: (GlEnv -> a) -> m a@  
 -}
 class (MonadIO m, MonadState GlEnv m, MonadError Error m, MonadReader Conf m) => MonadFD4 m where
+
+
+freshTy  :: MonadFD4 m => m Type
+freshTy = do 
+  n <- gets glbCont
+  addCont 
+  return VarTy ("_" ++ show n) 
+
+addCont :: MonadFD4 m => m ()
+addCont = modify (\s -> (s { glbCont = 1 + glbCont s }))
 
 getOpt :: MonadFD4 m => m Bool
 getOpt = asks opt
