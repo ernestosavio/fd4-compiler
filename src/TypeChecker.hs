@@ -20,7 +20,39 @@ import Subst
 import Control.Monad ( when )
 import Foreign (allocaArray0)
 import Data.Maybe (Maybe(Nothing))
+import qualified           Data.Map.Strict          as M
 
+-- Sustituciones
+applyTy :: TySubst -> Type -> Type
+applyTy _ NatTy = NatTy
+applyTy _ UnitTy = UnitTy
+applyTy s (FunTy t1 t2) = FunTy (applyTy s t1) (applyTy s t2)
+applyTy s (TupleTy t1 t2) = TupleTy  (applyTy s t1) (applyTy s t2)
+applyTy s (SynTy name ty) = SynTy name (applyTy s ty)
+applyTy s ty@(VarTy name) = case (M.lookup) name s of
+                              Nothing  -> ty
+                              Just ty' -> ty'
+
+compose :: TySubst -> TySubst -> TySubst
+compose s2 s1 = 
+  let
+    s1' = M.mapWithKey (aux s2) s1
+  in
+    M.union s1' s2
+  where
+  aux :: TySubst -> Name -> Type -> Type
+  aux s name t1 = case M.lookup name s of
+                  Nothing -> t1
+                  (Just t2) -> t2
+
+applyScheme :: TySubst -> TyScheme -> TyScheme
+applyScheme s (Forall ns ty) = 
+  let 
+    s' = M.filterWithKey (\x _ -> notElem x ns) s
+  in 
+    Forall ns (applyTy s' ty)
+                 
+applyEnv :: TySubst -> [(Name, TyScheme)] -> [(Name, TyScheme)]
 
 -- | 'tc' chequea y devuelve el tipo de un término 
 -- Si el término no está bien tipado, lanza un error

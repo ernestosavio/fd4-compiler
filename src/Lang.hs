@@ -20,8 +20,9 @@ Definiciones de distintos tipos de datos:
 
 module Lang where
 
-import           Common                         ( Pos )
-import           Data.List.Extra                ( nubSort )
+import                 Common                         ( Pos )
+import                 Data.List.Extra                ( nubSort )
+import qualified       Data.Map.Strict          as M
 
 -- | AST de términos superficiales.
 --   Los ligadores se agrupan en multibinders: @(x y z : τ)@ se representa
@@ -49,7 +50,7 @@ data STy name =
     | SFunTy (STy name) (STy name)
     | SUnitTy 
     | STupleTy (STy name) (STy name)
---    | SVarTy name
+    | SVarTy --name
     | SSynTy name
     deriving (Show,Eq)
 
@@ -69,7 +70,7 @@ type SType = STy Name
 
 type Type = Ty Name
 
-type STerm = STm Pos (Maybe SType) Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
+type STerm = STm Pos SType Name -- ^ 'STm' tiene 'Name's como variables ligadas y libres y globales, guarda posición  
 
 data Const = 
       CNat Int 
@@ -83,8 +84,11 @@ data UnaryOp = Fst | Snd
   deriving Show
 
 data TyScheme' name ty = Forall [name] ty
+  deriving Show
 
-type TyScheme = TyScheme' Name Type
+type TyScheme = TyScheme' Name Type 
+
+type TySubst = M.Map Name Type                 -- Data.Map.Strict 
 
 monoTy :: Type -> TyScheme
 monoTy = Forall []
@@ -102,7 +106,7 @@ data SDecl = SDeclTerm
   } | SDeclType 
   { sdeclPos     :: Pos
   , sdeclName    :: Name
-  , sdeclBodyTy    :: SType 
+  , sdeclBodyTy  :: SType 
   }
   deriving Show
 
@@ -110,7 +114,7 @@ data SDecl = SDeclTerm
 data Decl a = DeclTerm
   { declPos  :: Pos
   , declName :: Name
-  , declTy   :: Type
+  , declTy   :: TyScheme
   , declBody :: a
   } | DeclType
   { declPos  :: Pos
@@ -229,6 +233,7 @@ equivalentTypes ty ty'                     = equivalentTypes' ty ty'
     equivalentTypes' _ _                                   = False
 
 transType :: Type -> SType
+transType (VarTy _)         = SVarTy
 transType NatTy             = SNatTy
 transType UnitTy            = SUnitTy
 transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)

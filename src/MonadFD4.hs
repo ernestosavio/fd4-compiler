@@ -29,7 +29,7 @@ module MonadFD4 (
   failFD4,
   addDecl,
   addCont,
-  getNewVarName,
+  freshTy,
   catchErrors,
   MonadFD4,
   module Control.Monad.Except,
@@ -71,7 +71,7 @@ freshTy  :: MonadFD4 m => m Type
 freshTy = do 
   n <- gets glbCont
   addCont 
-  return VarTy ("_" ++ show n) 
+  return (VarTy ("_" ++ show n))
 
 addCont :: MonadFD4 m => m ()
 addCont = modify (\s -> (s { glbCont = 1 + glbCont s }))
@@ -130,7 +130,7 @@ lookupTermDecl nm = do
 
 
 -- lookup de 
-lookupTy :: MonadFD4 m => Name -> m (Maybe Type)
+lookupTy :: MonadFD4 m => Name -> m (Maybe TyScheme)
 lookupTy nm = do
       s <- get
       return $ lookup nm (tyEnv s)

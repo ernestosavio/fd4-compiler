@@ -17,7 +17,7 @@ data GlEnv = GlEnv {glbTerms :: [Decl TTerm],
                     glbCont :: Int}
 
 -- ^ Entorno de tipado de declaraciones globales
-tyEnv :: GlEnv ->  [(Name,Type)]
+tyEnv :: GlEnv ->  [(Name, TyScheme)]
 tyEnv g = map (\d -> (declName d, declTy d)) (glbTerms g)
 
 -- ^ Entorno de tipado de declaraciones globales
