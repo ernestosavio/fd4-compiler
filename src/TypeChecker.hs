@@ -17,12 +17,15 @@ import Global
 import MonadFD4
 import PPrint
 import Subst
+import Common
 import Control.Monad ( when )
 import Foreign (allocaArray0)
 import Data.Maybe (Maybe(Nothing))
+import                     Data.List.Extra                ((\\))
 import qualified           Data.Map.Strict          as M
+import GHC.Base (TyCon(TyCon))
 
--- Sustituciones
+----------------------------- Sustituciones ---------------------------------
 applyTy :: TySubst -> Type -> Type
 applyTy _ NatTy = NatTy
 applyTy _ UnitTy = UnitTy
@@ -53,6 +56,115 @@ applyScheme s (Forall ns ty) =
     Forall ns (applyTy s' ty)
                  
 applyEnv :: TySubst -> [(Name, TyScheme)] -> [(Name, TyScheme)]
+applyEnv _ [] = []
+applyEnv s ((name, tysch) : rest) = 
+  let 
+    tysch' = applyScheme s tysch 
+  in
+    (name, tysch') : (applyEnv s rest)
+
+------------ Generalización, instanciación y unificación.  -----------------
+generalize :: [(Name, TyScheme)] -> Type -> TyScheme
+generalize env ty = 
+  let
+    xs = freeVarsTy ty
+    ys = freeVarsEnv env
+    boundVars = (xs \\ ys)
+  in
+    Forall boundVars ty
+
+substVarTy :: Name -> Name -> Type -> Type
+substVarTy oldName newName ty@(VarTy name)   = 
+  if (name == oldName) then (VarTy newName) else ty
+substVarTy oldName newName (FunTy ty1 ty2)   =
+  let
+    ty1' = substVarTy oldName newName ty1
+    ty2' = substVarTy oldName newName ty2
+  in
+    FunTy ty1' ty2'
+substVarTy oldName newName (TupleTy ty1 ty2) =
+  let
+    ty1' = substVarTy oldName newName ty1
+    ty2' = substVarTy oldName newName ty2
+  in
+    TupleTy ty1' ty2'
+substVarTy oldName newName (SynTy name ty)   =
+  let 
+    ty' = substVarTy oldName newName ty
+  in
+    SynTy name ty'
+substVarTy _ _ ty                            = ty
+
+instantiate :: MonadFD4 m => TyScheme -> m Type
+instantiate (Forall [] ty)            = return ty
+instantiate (Forall (name : rest) ty) = do
+    ty' <- instantiateTy name ty
+    instantiate (Forall rest ty')
+  where
+  instantiateTy :: MonadFD4 m => Name -> Type -> m Type
+  instantiateTy n t = do
+    (VarTy varName) <- freshTy
+    return (substVarTy varName n t)
+
+mgu :: Type -> Type -> Either UnifyErr TySubst
+mgu (SynTy _ type1) type2 = mgu type1 type2
+mgu type1 (SynTy _ type2) = mgu type1 type2
+mgu type1 type2           = mgu' type1 type2
+  where
+  mgu' :: Type -> Type -> Either UnifyErr TySubst
+  mgu' (FunTy ty1 ty2) (FunTy ty1' ty2')     = do
+    s1 <- mgu ty1 ty1'
+    s2 <- mgu (applyTy s1 ty2) (applyTy s1 ty2')
+    return (compose s2 s1)
+  mgu' (TupleTy ty1 ty2) (TupleTy ty1' ty2') = do
+    s1 <- mgu ty1 ty1'
+    s2 <- mgu (applyTy s1 ty2) (applyTy s1 ty2')
+    return (compose s2 s1)
+  mgu' (VarTy name1) ty@(VarTy name2) = 
+    if (name1 == name2)
+      then Right (M.empty) 
+      else Right (M.singleton name1 ty)
+  mgu' (VarTy name) ty = checkOccursCheck name ty
+  mgu' ty (VarTy name) = checkOccursCheck name ty
+  mgu' ty1 ty2 =
+    if equivalentTypes ty1 ty2 then Right (M.empty) else Left (Mismatch ty1 ty2)
+
+unifyExpect :: MonadFD4 m => Pos -> Type -> Type -> m TySubst
+unifyExpect pos ty1 ty2 =
+  case mgu ty1 ty2 of
+    Left (Mismatch ty1' ty2') ->
+      failPosFD4 pos $ "unify: Mismatch with types" ++
+                       ppTy (transType ty1) ++ "and" ++ ppTy (transType ty2) ++ 
+                       ". Mismatch in: " ++ ppTy (transType ty1') ++ "=" ++ ppTy (transType ty2')
+    Left (Occurs name ty) -> 
+      failPosFD4 pos $ "unify: OccursCheck with types" ++
+                       ppTy (transType ty1) ++ "and" ++ ppTy (transType ty2) ++
+                       ". OccursCheck in" ++ ppName name ++ "with" ++ ppTy (transType ty)
+    Right s -> return s
+
+------------------------------- Inferidor.  --------------------------------
+infer :: MonadFD4 m => [(Name, TyScheme)] -> Term -> m (TySubst, TTerm)
+infer _ (V p (Bound _)) = failPosFD4 p "inferidor: No deberia haber variables Bound"
+infer env (V p tm@(Free n)) =
+  case lookup n env of
+    Nothing -> failPosFD4 p $ "inferidor: Variable no declarada "++ppName n
+    Just sch -> do
+      ty <- instantiate sch
+      return (M.empty, (V (p, ty) tm))
+infer env (V p tm@(Global n)) =
+  case lookup n env of
+    Nothing -> failPosFD4 p $ "inferidor: Variable no declarada "++ppName n
+    Just sch -> do
+      ty <- instantiate sch
+      return (M.empty, (V (p, ty) tm))
+infer env (Lam p n ty (Sc1 tm)) = do
+  let newEnv = (n, monoTy ty) : env
+  (s, tm') <- infer newEnv tm
+  let newTyVar = (applyTy s ty)
+      ty'' = FunTy newTyVar (getTy tm')
+  return (s, Lam (p, ty'') n newTyVar (Sc1 tm'))
+    
+infer _ _ = undefined 
 
 -- | 'tc' chequea y devuelve el tipo de un término 
 -- Si el término no está bien tipado, lanza un error

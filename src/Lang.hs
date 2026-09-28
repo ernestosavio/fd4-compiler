@@ -21,7 +21,7 @@ Definiciones de distintos tipos de datos:
 module Lang where
 
 import                 Common                         ( Pos )
-import                 Data.List.Extra                ( nubSort )
+import                 Data.List.Extra                ( nubSort, (\\) )
 import qualified       Data.Map.Strict          as M
 
 -- | AST de términos superficiales.
@@ -89,6 +89,8 @@ data TyScheme' name ty = Forall [name] ty
 type TyScheme = TyScheme' Name Type 
 
 type TySubst = M.Map Name Type                 -- Data.Map.Strict 
+
+data UnifyErr = Mismatch Type Type | Occurs Name Type
 
 monoTy :: Type -> TyScheme
 monoTy = Forall []
@@ -216,6 +218,48 @@ freeVars tm = nubSort $ go tm [] where
   go (UnaryOp _ _ t           ) xs = go t xs
 
 
+-- | Obtiene los nombres de variables libres dentro de un tipo.
+freeVarsTy :: Type -> [Name]
+freeVarsTy (VarTy name)      = [name]
+freeVarsTy (FunTy ty1 ty2)   =  
+  let
+    xs = freeVarsTy ty1
+    ys = freeVarsTy ty2
+  in
+    xs ++ ys
+freeVarsTy (TupleTy ty1 ty2) =
+  let
+    xs = freeVarsTy ty1
+    ys = freeVarsTy ty2
+  in
+    xs ++ ys
+freeVarsTy (SynTy _ ty)      = freeVarsTy ty
+freeVarsTy _                 = []
+
+freeVarsScheme :: TyScheme -> [Name]
+freeVarsScheme (Forall xs ty) =
+  let
+    ys = freeVarsTy ty
+  in
+    ys \\ xs
+
+freeVarsEnv :: [(Name, TyScheme)] -> [Name]
+freeVarsEnv []                = []
+freeVarsEnv ((_, sch) : rest) =
+  let
+    xs = freeVarsScheme sch
+  in
+    xs ++ (freeVarsEnv rest)
+
+checkOccursCheck :: Name -> Type -> Either UnifyErr TySubst
+checkOccursCheck name ty =
+  let
+    xs = freeVarsTy ty
+  in
+    if elem name xs
+      then Left (Occurs name ty)
+      else Right (M.singleton name ty)
+
 equivalentTypes :: Type -> Type -> Bool
 equivalentTypes (SynTy _ ty) ty'           = equivalentTypes ty ty'
 equivalentTypes ty' (SynTy _ ty)           = equivalentTypes ty ty'
@@ -230,6 +274,8 @@ equivalentTypes ty ty'                     = equivalentTypes' ty ty'
     equivalentTypes' (FunTy _ _) _                         = False
     equivalentTypes' (TupleTy ty1 ty2) (TupleTy ty1' ty2') = (equivalentTypes ty1 ty1') && (equivalentTypes ty2 ty2')
     equivalentTypes' (TupleTy _ _) _                       = False
+    equivalentTypes' (VarTy name1) (VarTy name2)           = name1 == name2
+    equivalentTypes' (VarTy _) _                           = False
     equivalentTypes' _ _                                   = False
 
 transType :: Type -> SType
@@ -239,3 +285,6 @@ transType UnitTy            = SUnitTy
 transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)
 transType (TupleTy ty1 ty2) = STupleTy (transType ty1) (transType ty2)
 transType (SynTy name _)    = SSynTy name
+
+
+
