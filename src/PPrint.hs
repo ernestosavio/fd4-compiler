@@ -158,6 +158,7 @@ ppName = id
 
 -- | Pretty printer para tipos (Doc)
 ty2doc :: SType -> Doc AnsiStyle
+ty2doc SVarTy                        = pretty ""
 ty2doc SNatTy                        = typeColor (pretty "Nat")
 ty2doc (SFunTy x@(SFunTy _ _) y)     = sep [parens (ty2doc x), typeOpColor (pretty "->"), ty2doc y]
 ty2doc (SFunTy x y)                  = sep [ty2doc x, typeOpColor (pretty "->"), ty2doc y] 
@@ -165,7 +166,7 @@ ty2doc SUnitTy                       = typeColor (pretty "Unit")
 ty2doc (STupleTy x@(STupleTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"), ty2doc y]
 ty2doc (STupleTy x@(SFunTy _ _) y)   = sep [parens (ty2doc x), typeOpColor (pretty "*"), ty2doc y]
 ty2doc (STupleTy x y)                = sep [ty2doc x, typeOpColor (pretty "*"), ty2doc y]
-ty2doc (SSynTy name)                  = name2doc name
+ty2doc (SSynTy name)                 = name2doc name
 
 -- | Pretty printer para tipos (String)
 ppTy :: SType -> String
@@ -288,7 +289,7 @@ render = unpack . renderStrict . layoutPretty defaultLayoutOptions
 
 -- | Pretty printing de declaraciones
 ppDecl :: MonadFD4 m => Decl TTerm -> m String
-ppDecl (DeclTerm _ x ty t) = do
+ppDecl (DeclTerm _ x (Forall _ ty) t) = do
   s <- gets glbTerms
   let ns = map declName s
       ty' = transType ty

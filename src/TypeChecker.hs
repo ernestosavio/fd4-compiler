@@ -103,8 +103,10 @@ instantiate (Forall (name : rest) ty) = do
   where
   instantiateTy :: MonadFD4 m => Name -> Type -> m Type
   instantiateTy n t = do
-    (VarTy varName) <- freshTy
-    return (substVarTy varName n t)
+    var <- freshTy
+    case var of
+      (VarTy varName) -> return (substVarTy varName n t)
+      _ -> failFD4 "instantiate: freshTy does not return VarTy"
 
 mgu :: Type -> Type -> Either UnifyErr TySubst
 mgu (SynTy _ type1) type2 = mgu type1 type2
@@ -144,6 +146,8 @@ unifyExpect pos ty1 ty2 =
 
 ------------------------------- Inferidor.  --------------------------------
 infer :: MonadFD4 m => [(Name, TyScheme)] -> Term -> m (TySubst, TTerm)
+infer _ (Const p tm@(CNat n)) = return (M.empty, (Const (p, NatTy) tm))
+infer _ (Const p CUnit) = return (M.empty, (Const (p, UnitTy) CUnit))
 infer _ (V p (Bound _)) = failPosFD4 p "inferidor: No deberia haber variables Bound"
 infer env (V p tm@(Free n)) =
   case lookup n env of
@@ -163,8 +167,191 @@ infer env (Lam p n ty (Sc1 tm)) = do
   let newTyVar = (applyTy s ty)
       ty'' = FunTy newTyVar (getTy tm')
   return (s, Lam (p, ty'') n newTyVar (Sc1 tm'))
-    
-infer _ _ = undefined 
+infer env (App p tm1 tm2) = do
+  (s1, tm1')    <- infer env tm1
+  let newEnv     = applyEnv s1 env
+  (s2, tm2')    <- infer newEnv tm2
+  newTyVar      <- freshTy
+  let ty1        = getTy tm1'
+      ty2        = getTy tm2'
+      unifyTy    = applyTy s2 ty1
+      unifyTy'   = FunTy ty2 newTyVar
+  s3            <- unifyExpect p unifyTy unifyTy' 
+  let inferTy    = applyTy s3 newTyVar
+      inferTTerm = App (p, inferTy) tm1' tm2'
+      s          = compose s3 (compose s2 s1)
+  return (s, inferTTerm)
+infer env (Tuple p tm1 tm2) = do
+  (s1, tm1')    <- infer env tm1
+  let newEnv     = applyEnv s1 env
+  (s2, tm2')    <- infer newEnv tm2
+  let ty1        = getTy tm1'
+      ty2        = getTy tm2'
+      ty1'       = applyTy s2 ty1
+      inferTy    = TupleTy ty1' ty2
+      inferTTerm = Tuple (p, inferTy) tm1' tm2'
+      s          = compose s2 s1
+  return (s, inferTTerm)
+infer env (UnaryOp p Fst tm) = do
+  (s1, tm')     <- infer env tm 
+  alpha         <- freshTy
+  beta          <- freshTy
+  let unifyTy    = TupleTy alpha beta
+      unifyTy'   = getTy tm'
+  s2            <- unifyExpect p unifyTy unifyTy'
+  let inferTy    = applyTy s2 alpha
+      inferTTerm = UnaryOp (p, inferTy) Fst tm'
+      s          = compose s2 s1
+  return (s, inferTTerm)
+infer env (UnaryOp p Snd tm) = do
+  (s1, tm')     <- infer env tm 
+  alpha         <- freshTy
+  beta          <- freshTy
+  let unifyTy    = TupleTy alpha beta
+      unifyTy'   = getTy tm'
+  s2            <- unifyExpect p unifyTy unifyTy'
+  let inferTy    = applyTy s2 beta
+      inferTTerm = UnaryOp (p, inferTy) Snd tm'
+      s          = compose s2 s1
+  return (s, inferTTerm)
+infer env (BinaryOp p op tm1 tm2) = do
+  (s1, tm1')    <- infer env tm1
+  let newEnv     = applyEnv s1 env
+  (s2, tm2')    <- infer newEnv tm2
+  let ty1        = getTy tm1'
+      ty2        = getTy tm2'
+      ty1'       = applyTy s2 ty1
+  s3            <- unifyExpect p NatTy ty1'
+  s4            <- unifyExpect p NatTy ty2
+  let s          = compose s4 (compose s3 (compose s2 s1))
+      inferTTerm = BinaryOp (p, NatTy) op tm1' tm2'
+  return (s, inferTTerm)
+infer env (IfZ p tm1 tm2 tm3) = do
+  (s1, tm1')    <- infer env tm1
+  let ty1        = getTy tm1'
+  s1Unify       <- unifyExpect p NatTy ty1
+  let s1'        = compose s1Unify s1
+  let newEnv     = applyEnv s1' env
+  (s2, tm2')    <- infer newEnv tm2
+  let s2'        = compose s2 s1'
+  let newEnv'    = applyEnv s2' newEnv
+  (s3, tm3')    <- infer newEnv' tm3
+  let   ty2      = getTy tm2'
+        ty3      = getTy tm3'
+        ty2'     = applyTy s3 ty2 
+  s4            <- unifyExpect p ty2' ty3
+  let s          = compose s4 s3
+      inferTy    = applyTy s ty3
+      inferTTerm = IfZ (p, inferTy) tm1' tm2' tm3'
+  return (s, inferTTerm)
+infer env (Print p str tm) = do
+  (s1, tm')     <- infer env tm
+  let         ty = getTy tm'
+  s2            <- unifyExpect p NatTy ty
+  let s          = compose s2 s1
+      inferTy    = applyTy s2 ty
+      inferTTerm = Print (p, inferTy) str tm'
+  return (s, inferTTerm)
+infer env (Fix p f fTy x xTy (Sc2 tm)) = do
+  beta <- freshTy
+  s1 <- unifyExpect p fTy (FunTy xTy beta)
+  let fTy' = applyTy s1 fTy
+      xTy' = applyTy s1 xTy
+  let newEnv = (f, monoTy fTy') : (x, monoTy xTy') : env
+  (s2, tm') <- infer newEnv tm
+  let ty = getTy tm'
+      beta' = applyTy s2 beta
+  s3 <- unifyExpect p ty beta'
+  let s = compose s3 s2
+      alpha' = applyTy s xTy'
+      beta'' = applyTy s3 ty
+      fTy'' = FunTy alpha' beta''
+      inferTTerm = Fix (p, fTy'') f fTy'' x alpha' (Sc2 tm')
+  return (s, inferTTerm)
+infer env (Let p name ty headTm (Sc1 bodyTm)) = do
+  (s1, headTm') <- infer env headTm
+  s1Unify <- unifyExpect  p ty (getTy headTm')
+  let s1' = compose s1Unify s1
+      newEnv = applyEnv s1' env
+      tyGenSch = generalize newEnv ty
+      newEnv' = (name, tyGenSch) : newEnv
+  (s2, bodyTm') <- infer newEnv' bodyTm
+  let s = compose s2 s1'
+      ty' = applyTy s ty 
+      bodyTy = getTy bodyTm'
+      inferTTerm = Let (p, bodyTy) name ty' headTm' (Sc1 bodyTm')
+  return (s, inferTTerm) 
+  
+-------------------------------- zoonking ----------------------------------
+zonkTm :: TySubst -> TTerm -> TTerm
+zonkTm s (V (p, ty) var) = V (p, applyTy s ty) var
+zonkTm s (Const (p, ty) c) = Const (p, applyTy s ty) c
+zonkTm s (Lam (p, ty) x xTy (Sc1 tm)) = 
+  let
+    ty' = applyTy s ty
+    xTy' = applyTy s xTy
+    tm' = zonkTm s tm
+  in
+    Lam (p, ty') x xTy' (Sc1 tm')
+zonkTm s (App (p, ty) tm1 tm2) = 
+  let
+    ty' = applyTy s ty
+    tm1' = zonkTm s tm1
+    tm2' = zonkTm s tm2
+  in
+    App (p, ty') tm1' tm2'
+zonkTm s (Print (p, ty) str tm) =
+  let
+    ty' = applyTy s ty
+    tm' = zonkTm s tm
+  in
+    Print (p, ty') str tm'
+zonkTm s (BinaryOp (p, ty) op tm1 tm2) =
+  let
+    ty' = applyTy s ty
+    tm1' = zonkTm s tm1
+    tm2' = zonkTm s tm2
+  in
+    BinaryOp (p, ty') op tm1' tm2'
+zonkTm s (Fix (p, ty) f fTy x xTy (Sc2 tm)) =
+  let
+    ty' = applyTy s ty
+    xTy' = applyTy s xTy
+    fTy' = applyTy s fTy
+    tm' = zonkTm s tm
+  in
+    Fix (p, ty') f fTy' x xTy' (Sc2 tm')
+zonkTm s (IfZ (p, ty) tm1 tm2 tm3) =
+  let
+    ty' = applyTy s ty
+    tm1' = zonkTm s tm1
+    tm2' = zonkTm s tm2
+    tm3' = zonkTm s tm3
+  in
+    IfZ (p, ty') tm1' tm2' tm3'
+zonkTm s (Let (p, ty) x xTy headTm (Sc1 bodyTm)) =
+  let
+    ty' = applyTy s ty
+    xTy' = applyTy s xTy
+    headTm' = zonkTm s headTm
+    bodyTm' = zonkTm s bodyTm
+  in
+    Let (p, ty') x xTy' headTm' (Sc1 bodyTm')
+zonkTm s (Tuple (p, ty) tm1 tm2) =
+  let
+    ty' = applyTy s ty
+    tm1' = zonkTm s tm1
+    tm2' = zonkTm s tm2
+  in
+    Tuple (p, ty') tm1' tm2'
+zonkTm s (UnaryOp (p, ty) op tm) =
+  let
+    ty' = applyTy s ty
+    tm' = zonkTm s tm
+  in
+    UnaryOp (p, ty') op tm'
+
+------------------------------------ typeChecker -----------------------------
 
 -- | 'tc' chequea y devuelve el tipo de un término 
 -- Si el término no está bien tipado, lanza un error
@@ -292,15 +479,19 @@ tyTuple tt = case getTy tt of
 -- | 'tcDecl' chequea el tipo de una declaración contra el tipo declarado
 -- y la agrega al entorno de tipado de declaraciones globales
 tcDecl :: MonadFD4 m  => Decl Term -> m (Decl TTerm)
-tcDecl (DeclTerm p n ty t) = do
+tcDecl (DeclTerm p n (Forall _ ty) t) = do
     --chequear si el nombre ya está declarado
     mty <- lookupTy n
     case mty of
         Nothing -> do  --no está declarado
                   s <- get
-                  tt <- tc t (tyEnv s)
-                  _ <- expect ty tt
-                  return (DeclTerm p n ty tt)
+                  (sust, tt) <- infer (tyEnv s) t
+                  let inferTy = getTy tt
+                  sust' <- unifyExpect p inferTy ty
+                  let tt' = zonkTm (compose sust sust') tt
+                      ty' = getTy tt'
+                      sch = generalize (tyEnv s) ty'
+                  return (DeclTerm p n sch tt')
         Just _  -> failPosFD4 p $ n ++" ya está declarado"
 tcDecl (DeclType p n ty) = do
     --chequear si el nombre ya está declarado
