@@ -37,6 +37,7 @@ applyTy s ty@(VarTy name) = case (M.lookup) name s of
                               Just ty' -> ty'
 
 compose :: TySubst -> TySubst -> TySubst
+-- compose s2 s1 = M.union (M.map (applyTy s2) s1) s2
 compose s2 s1 = 
   let
     s1' = M.mapWithKey (aux s2) s1
@@ -105,7 +106,7 @@ instantiate (Forall (name : rest) ty) = do
   instantiateTy n t = do
     var <- freshTy
     case var of
-      (VarTy varName) -> return (substVarTy varName n t)
+      (VarTy varName) -> return (substVarTy n varName t)
       _ -> failFD4 "instantiate: freshTy does not return VarTy"
 
 mgu :: Type -> Type -> Either UnifyErr TySubst
@@ -163,10 +164,11 @@ infer env (V p tm@(Global n)) =
       return (M.empty, (V (p, ty) tm))
 infer env (Lam p n ty (Sc1 tm)) = do
   let newEnv = (n, monoTy ty) : env
-  (s, tm') <- infer newEnv tm
+      tmOpen = open n (Sc1 tm)
+  (s, tm') <- infer newEnv tmOpen
   let newTyVar = (applyTy s ty)
       ty'' = FunTy newTyVar (getTy tm')
-  return (s, Lam (p, ty'') n newTyVar (Sc1 tm'))
+  return (s, Lam (p, ty'') n newTyVar (close n tm'))
 infer env (App p tm1 tm2) = do
   (s1, tm1')    <- infer env tm1
   let newEnv     = applyEnv s1 env
@@ -222,7 +224,7 @@ infer env (BinaryOp p op tm1 tm2) = do
       ty2        = getTy tm2'
       ty1'       = applyTy s2 ty1
   s3            <- unifyExpect p NatTy ty1'
-  s4            <- unifyExpect p NatTy ty2
+  s4            <- unifyExpect p NatTy (applyTy s3 ty2)
   let s          = compose s4 (compose s3 (compose s2 s1))
       inferTTerm = BinaryOp (p, NatTy) op tm1' tm2'
   return (s, inferTTerm)
@@ -240,7 +242,7 @@ infer env (IfZ p tm1 tm2 tm3) = do
         ty3      = getTy tm3'
         ty2'     = applyTy s3 ty2 
   s4            <- unifyExpect p ty2' ty3
-  let s          = compose s4 s3
+  let s = compose s4 (compose s3 s2') -- Hay que componer con s1?
       inferTy    = applyTy s ty3
       inferTTerm = IfZ (p, inferTy) tm1' tm2' tm3'
   return (s, inferTTerm)
@@ -252,37 +254,42 @@ infer env (Print p str tm) = do
       inferTy    = applyTy s2 ty
       inferTTerm = Print (p, inferTy) str tm'
   return (s, inferTTerm)
-infer env (Fix p f fTy x xTy (Sc2 tm)) = do
+infer env (Fix p f fTy x xTy tm) = do
   beta <- freshTy
   s1 <- unifyExpect p fTy (FunTy xTy beta)
   let fTy' = applyTy s1 fTy
       xTy' = applyTy s1 xTy
   let newEnv = (f, monoTy fTy') : (x, monoTy xTy') : env
-  (s2, tm') <- infer newEnv tm
-  let ty = getTy tm'
+      openTm = open2 f x tm
+  (s2, openTm') <- infer newEnv openTm
+  let ty = getTy openTm'
       beta' = applyTy s2 beta
   s3 <- unifyExpect p ty beta'
-  let s = compose s3 s2
+  let s = compose s3 (compose s2 s1) -- Hay que componer con s1 ?
       alpha' = applyTy s xTy'
       beta'' = applyTy s3 ty
       fTy'' = FunTy alpha' beta''
-      inferTTerm = Fix (p, fTy'') f fTy'' x alpha' (Sc2 tm')
+      inferTTerm = Fix (p, fTy'') f fTy'' x alpha' (close2 f x openTm')
   return (s, inferTTerm)
-infer env (Let p name ty headTm (Sc1 bodyTm)) = do
+infer env (Let p name ty headTm bodyTm) = do
   (s1, headTm') <- infer env headTm
   s1Unify <- unifyExpect  p ty (getTy headTm')
   let s1' = compose s1Unify s1
       newEnv = applyEnv s1' env
-      tyGenSch = generalize newEnv ty
+      tyGenSch = generalize newEnv (applyTy s1' (getTy headTm')) -- aca habia ty en vez del getTy headTm', pero no andaba
       newEnv' = (name, tyGenSch) : newEnv
-  (s2, bodyTm') <- infer newEnv' bodyTm
+      openBodyTm = open name bodyTm
+  (s2, openBodyTm') <- infer newEnv' openBodyTm
   let s = compose s2 s1'
-      ty' = applyTy s ty 
-      bodyTy = getTy bodyTm'
-      inferTTerm = Let (p, bodyTy) name ty' headTm' (Sc1 bodyTm')
+      ty' = applyTy s ty -- ??? porque con esta linea no andaba
+      --ty' = applyTy s (getTy headTm') -- y con esta si
+      bodyTy = getTy openBodyTm'
+      inferTTerm = Let (p, bodyTy) name ty' headTm' (close name openBodyTm')
   return (s, inferTTerm) 
   
+
 -------------------------------- zoonking ----------------------------------
+
 zonkTm :: TySubst -> TTerm -> TTerm
 zonkTm s (V (p, ty) var) = V (p, applyTy s ty) var
 zonkTm s (Const (p, ty) c) = Const (p, applyTy s ty) c
@@ -488,8 +495,9 @@ tcDecl (DeclTerm p n (Forall _ ty) t) = do
                   (sust, tt) <- infer (tyEnv s) t
                   let inferTy = getTy tt
                   sust' <- unifyExpect p inferTy ty
-                  let tt' = zonkTm (compose sust sust') tt
+                  let tt' = zonkTm (compose sust' sust) tt
                       ty' = getTy tt'
+                      --ty' = applyTy (compose sust sust') ty
                       sch = generalize (tyEnv s) ty'
                   return (DeclTerm p n sch tt')
         Just _  -> failPosFD4 p $ n ++" ya está declarado"

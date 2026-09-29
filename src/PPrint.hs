@@ -158,7 +158,7 @@ ppName = id
 
 -- | Pretty printer para tipos (Doc)
 ty2doc :: SType -> Doc AnsiStyle
-ty2doc SVarTy                        = pretty ""
+ty2doc (SVarTy name)                 = name2doc name
 ty2doc SNatTy                        = typeColor (pretty "Nat")
 ty2doc (SFunTy x@(SFunTy _ _) y)     = sep [parens (ty2doc x), typeOpColor (pretty "->"), ty2doc y]
 ty2doc (SFunTy x y)                  = sep [ty2doc x, typeOpColor (pretty "->"), ty2doc y] 

@@ -50,7 +50,7 @@ data STy name =
     | SFunTy (STy name) (STy name)
     | SUnitTy 
     | STupleTy (STy name) (STy name)
-    | SVarTy --name
+    | SVarTy name
     | SSynTy name
     deriving (Show,Eq)
 
@@ -279,7 +279,7 @@ equivalentTypes ty ty'                     = equivalentTypes' ty ty'
     equivalentTypes' _ _                                   = False
 
 transType :: Type -> SType
-transType (VarTy _)         = SVarTy
+transType (VarTy name)      = SVarTy name
 transType NatTy             = SNatTy
 transType UnitTy            = SUnitTy
 transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)

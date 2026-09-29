@@ -121,7 +121,7 @@ elab' env (SLet p True (f,rty) bs def body) =
 
 -- | 'elabType' transforma un tipo superficial del lenguaje en un tipo core
 elabType :: MonadFD4 m => Pos -> SType -> m Type
-elabType _ SVarTy = freshTy
+elabType _ (SVarTy _) = freshTy
 elabType _ SNatTy = return NatTy
 elabType _ SUnitTy = return UnitTy
 elabType p (STupleTy st1 st2) = TupleTy <$> elabType p st1 <*> elabType p st2
