@@ -12,10 +12,12 @@ module Global where
 import Lang
 
 -- Modificamos el tipo para incluir un entorno para los sinónimos de tipos
-data GlEnv = GlEnv {glbTerms :: [Decl TTerm], glbTypes :: [Decl TTerm]}
+data GlEnv = GlEnv {glbTerms :: [Decl TTerm], 
+                    glbTypes :: [Decl TTerm],
+                    glbCont :: Int}
 
 -- ^ Entorno de tipado de declaraciones globales
-tyEnv :: GlEnv ->  [(Name,Type)]
+tyEnv :: GlEnv ->  [(Name, TyScheme)]
 tyEnv g = map (\d -> (declName d, declTy d)) (glbTerms g)
 
 -- ^ Entorno de tipado de declaraciones globales
@@ -35,4 +37,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv  [] []
+initialEnv = GlEnv  [] [] 0

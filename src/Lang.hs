@@ -20,8 +20,9 @@ Definiciones de distintos tipos de datos:
 
 module Lang where
 
-import           Common                         ( Pos )
-import           Data.List.Extra                ( nubSort )
+import                 Common                         ( Pos )
+import                 Data.List.Extra                ( nubSort, (\\) )
+import qualified       Data.Map.Strict          as M
 
 -- | AST de términos superficiales.
 --   Los ligadores se agrupan en multibinders: @(x y z : τ)@ se representa
@@ -49,7 +50,8 @@ data STy name =
     | SFunTy (STy name) (STy name)
     | SUnitTy 
     | STupleTy (STy name) (STy name)
-    | SType name
+    | SVarTy (Maybe name)
+    | SSynTy name
     deriving (Show,Eq)
 
 -- | AST de Tipos
@@ -58,6 +60,7 @@ data Ty name =
     | FunTy (Ty name) (Ty name)
     | UnitTy
     | TupleTy (Ty name) (Ty name)
+    | VarTy name
     | SynTy name (Ty name)
     deriving Show
 
@@ -80,6 +83,19 @@ data BinaryOp = Add | Sub
 data UnaryOp = Fst | Snd
   deriving Show
 
+data TyScheme' name ty = Forall [name] ty
+  deriving Show
+
+type TyScheme = TyScheme' Name Type 
+
+type TySubst = M.Map Name Type                 -- Data.Map.Strict 
+
+data UnifyErr = Mismatch Type Type | Occurs Name Type
+
+monoTy :: Type -> TyScheme
+monoTy = Forall []
+
+
 -- | Declaraciones superficiales. A diferencia de 'Decl' guardan si la
 --   declaración es recursiva, la lista de binders y el tipo de retorno declarado.
 data SDecl = SDeclTerm
@@ -92,7 +108,7 @@ data SDecl = SDeclTerm
   } | SDeclType 
   { sdeclPos     :: Pos
   , sdeclName    :: Name
-  , sdeclBodyTy    :: SType 
+  , sdeclBodyTy  :: SType 
   }
   deriving Show
 
@@ -100,7 +116,7 @@ data SDecl = SDeclTerm
 data Decl a = DeclTerm
   { declPos  :: Pos
   , declName :: Name
-  , declTy   :: Type
+  , declTy   :: TyScheme
   , declBody :: a
   } | DeclType
   { declPos  :: Pos
@@ -202,6 +218,70 @@ freeVars tm = nubSort $ go tm [] where
   go (UnaryOp _ _ t           ) xs = go t xs
 
 
+-- | Obtiene los nombres de variables libres dentro de un tipo.
+freeVarsTy :: Type -> [Name]
+freeVarsTy (VarTy name)      = [name]
+freeVarsTy (FunTy ty1 ty2)   =  
+  let
+    ftv1 = freeVarsTy ty1
+    ftv2 = freeVarsTy ty2
+  in
+    ftv1 ++ ftv2 
+freeVarsTy (TupleTy ty1 ty2) =
+  let
+    ftv1 = freeVarsTy ty1
+    ftv2 = freeVarsTy ty2
+  in
+    ftv1 ++ftv2 
+freeVarsTy (SynTy _ ty)      = freeVarsTy ty
+freeVarsTy _                 = []
+
+freeVarsScheme :: TyScheme -> [Name]
+freeVarsScheme (Forall btv ty) =
+  let
+    ftv = freeVarsTy ty
+  in
+    ftv \\ btv
+
+freeVarsEnv :: [(Name, TyScheme)] -> [Name]
+freeVarsEnv []                = []
+freeVarsEnv ((_, sch) : rest) =
+  let
+    ftv = freeVarsScheme sch
+  in
+    ftv ++ (freeVarsEnv rest)
+
+checkOccursCheck :: Name -> Type -> Either UnifyErr TySubst
+checkOccursCheck name ty =
+  let
+    ftv = freeVarsTy ty
+  in
+    if elem name ftv
+      then Left (Occurs name ty)
+      else Right (M.singleton name ty)
+
+substVarTy :: Name -> Name -> Type -> Type
+substVarTy oldName newName ty@(VarTy name)   = 
+  if (name == oldName) then (VarTy newName) else ty
+substVarTy oldName newName (FunTy ty1 ty2)   =
+  let
+    ty1' = substVarTy oldName newName ty1
+    ty2' = substVarTy oldName newName ty2
+  in
+    FunTy ty1' ty2'
+substVarTy oldName newName (TupleTy ty1 ty2) =
+  let
+    ty1' = substVarTy oldName newName ty1
+    ty2' = substVarTy oldName newName ty2
+  in
+    TupleTy ty1' ty2'
+substVarTy oldName newName (SynTy name ty)   =
+  let 
+    ty' = substVarTy oldName newName ty
+  in
+    SynTy name ty'
+substVarTy _ _ ty                            = ty
+
 equivalentTypes :: Type -> Type -> Bool
 equivalentTypes (SynTy _ ty) ty'           = equivalentTypes ty ty'
 equivalentTypes ty' (SynTy _ ty)           = equivalentTypes ty ty'
@@ -216,11 +296,14 @@ equivalentTypes ty ty'                     = equivalentTypes' ty ty'
     equivalentTypes' (FunTy _ _) _                         = False
     equivalentTypes' (TupleTy ty1 ty2) (TupleTy ty1' ty2') = (equivalentTypes ty1 ty1') && (equivalentTypes ty2 ty2')
     equivalentTypes' (TupleTy _ _) _                       = False
+    equivalentTypes' (VarTy name1) (VarTy name2)           = name1 == name2
+    equivalentTypes' (VarTy _) _                           = False
     equivalentTypes' _ _                                   = False
 
 transType :: Type -> SType
+transType (VarTy name)     = SVarTy (Just name)
 transType NatTy             = SNatTy
 transType UnitTy            = SUnitTy
 transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)
 transType (TupleTy ty1 ty2) = STupleTy (transType ty1) (transType ty2)
-transType (SynTy name _)    = SType name
+transType (SynTy name _)    = SSynTy name

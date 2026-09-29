@@ -158,6 +158,10 @@ ppName = id
 
 -- | Pretty printer para tipos (Doc)
 ty2doc :: SType -> Doc AnsiStyle
+ty2doc (SVarTy mName)                 = 
+  case mName of 
+    Nothing   -> name2doc "_N"
+    Just name -> name2doc name
 ty2doc SNatTy                        = typeColor (pretty "Nat")
 ty2doc (SFunTy x@(SFunTy _ _) y)     = sep [parens (ty2doc x), typeOpColor (pretty "->"), ty2doc y]
 ty2doc (SFunTy x y)                  = sep [ty2doc x, typeOpColor (pretty "->"), ty2doc y] 
@@ -165,11 +169,35 @@ ty2doc SUnitTy                       = typeColor (pretty "Unit")
 ty2doc (STupleTy x@(STupleTy _ _) y) = sep [parens (ty2doc x), typeOpColor (pretty "*"), ty2doc y]
 ty2doc (STupleTy x@(SFunTy _ _) y)   = sep [parens (ty2doc x), typeOpColor (pretty "*"), ty2doc y]
 ty2doc (STupleTy x y)                = sep [ty2doc x, typeOpColor (pretty "*"), ty2doc y]
-ty2doc (SType name)                  = name2doc name
+ty2doc (SSynTy name)                 = name2doc name
 
 -- | Pretty printer para tipos (String)
 ppTy :: SType -> String
 ppTy = render . ty2doc
+
+prettyScheme :: TyScheme -> TyScheme
+prettyScheme (Forall btv ty) = 
+  let
+    prettyBtvMap = zip btv prettyVarNames
+    prettyBtv = map snd prettyBtvMap
+    prettyTy = prettyType prettyBtvMap ty
+  in (Forall prettyBtv prettyTy)
+  where
+  prettyVarNames :: [Name]
+  prettyVarNames = map (:[]) ['a'..'z'] ++ [ c : show i | i <- [(1::Int)..], c <- ['a'..'z'] ]
+  prettyType :: [(Name, Name)] -> Type -> Type
+  prettyType [] t = t
+  prettyType ((oldName, newName) : rest) t = 
+    let
+      t' = substVarTy oldName newName t
+    in
+      prettyType rest t'
+
+scheme2doc :: TyScheme -> Doc AnsiStyle
+scheme2doc (Forall [] ty)  = ty2doc (transType ty)
+scheme2doc (Forall btv ty) = sep ([keywordColor (pretty "forall")] ++
+                                map name2doc btv ++
+                                [pretty ".", ty2doc (transType ty)])
 
 c2doc :: Const -> Doc AnsiStyle
 c2doc (CNat n) = constColor (pretty (show n))
@@ -288,19 +316,19 @@ render = unpack . renderStrict . layoutPretty defaultLayoutOptions
 
 -- | Pretty printing de declaraciones
 ppDecl :: MonadFD4 m => Decl TTerm -> m String
-ppDecl (DeclTerm _ x ty t) = do
+ppDecl (DeclTerm _ x sch t) = do
   s <- gets glbTerms
   let ns = map declName s
-      ty' = transType ty
-      (isRec, bs, rty, def) = case resugarDef fst ns x ty t of
+      sch'@(Forall prettyBtv prettyTy) = prettyScheme sch
+      (isRec, bs, rty, def) = case resugarDef fst ns x prettyTy t of
         Just r  -> r
-        Nothing -> (False, [], ty', openAll fst ns t)
+        Nothing -> (False, [], transType prettyTy, openAll fst ns t)
 
   return (render $ sep ([defColor (pretty "let")]
                         ++ [defColor (pretty "rec") | isRec]
                         ++ [name2doc x]
                         ++ map multibinding2doc bs
-                        ++ [pretty ":", ty2doc rty, defColor (pretty "=")])
+                        ++ [pretty ":", scheme2doc sch', defColor (pretty "=")])
                    <+> nest 2 (t2doc False def))
 ppDecl (DeclType _ name body) = do
   let ty' = transType body
@@ -308,8 +336,4 @@ ppDecl (DeclType _ name body) = do
                          name2doc name,
                          defColor (pretty "="),
                          ty2doc ty']))
-
-
-
-                         
 

@@ -28,6 +28,8 @@ module MonadFD4 (
   failPosFD4,
   failFD4,
   addDecl,
+  addCont,
+  freshTy,
   catchErrors,
   MonadFD4,
   module Control.Monad.Except,
@@ -63,6 +65,16 @@ y otras operaciones derivadas de ellas, como por ejemplo
    - @gets :: (GlEnv -> a) -> m a@  
 -}
 class (MonadIO m, MonadState GlEnv m, MonadError Error m, MonadReader Conf m) => MonadFD4 m where
+
+
+freshTy  :: MonadFD4 m => m Type
+freshTy = do 
+  n <- gets glbCont
+  addCont 
+  return (VarTy ("_" ++ show n))
+
+addCont :: MonadFD4 m => m ()
+addCont = modify (\s -> (s { glbCont = 1 + glbCont s }))
 
 getOpt :: MonadFD4 m => m Bool
 getOpt = asks opt
@@ -103,26 +115,10 @@ lookupTermDecl nm = do
       hasName nm (DeclTerm { declName = nm' }) = nm == nm'
       hasName _ _                              = False
 
--- lookup de un sinónimo
---lookupSynDecl :: MonadFD4 m => Name -> m (Maybe Type)
---lookupSynDecl nm = do
---     s <- get
---     case filter (hasName nm) (glbTypes s) of
---       (DeclType { declBodyTy=ty }):_ -> return (Just ty)
---       [] -> return Nothing
---       
---   where 
---      hasName :: Name -> Decl a -> Bool
---      hasName nm (DeclType { declName = nm' }) = nm == nm'
---      hasName nm _                             = False
-
-
--- lookup de 
-lookupTy :: MonadFD4 m => Name -> m (Maybe Type)
+lookupTy :: MonadFD4 m => Name -> m (Maybe TyScheme)
 lookupTy nm = do
       s <- get
       return $ lookup nm (tyEnv s)
-
 
 lookupTySyn :: MonadFD4 m => Name -> m (Maybe Type)
 lookupTySyn nm = do

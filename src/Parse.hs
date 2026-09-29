@@ -87,7 +87,7 @@ getPos = do pos <- getPosition
 tyatom :: P SType
 tyatom = (reserved "Nat" >> return SNatTy)
          <|> (reserved "Unit" >> return SUnitTy)
-         <|> (SType <$> tyIdentifier)
+         <|> (SSynTy <$> tyIdentifier)
          <|> parens typeP
 
 typeP' :: P SType
@@ -103,7 +103,13 @@ typeP = try (do x <- typeP'
                 y <- typeP
                 return (SFunTy x y))
         <|> typeP' 
-          
+
+annot :: P SType
+annot = do 
+          (reservedOp ":" *> typeP)
+          <|>
+          return (SVarTy Nothing)
+
 const :: P Const
 const = CNat <$> num
 
@@ -178,16 +184,14 @@ preAtom = tupleProyection <|> atom
 -- parsea un par (variable : tipo)
 binding :: P (Name, SType)
 binding = do v <- var
-             reservedOp ":"
-             ty <- typeP
+             ty <- annot
              return (v, ty)
 
 -- parsea un multibinder entre paréntesis: (x y z : tipo)
 multibinding :: P ([Name], SType)
 multibinding = parens $
   do vs <- many1 var
-     reservedOp ":"
-     ty <- typeP
+     ty <- annot
      return (vs, ty)
 
 -- parsea una lista (posiblemente vacía) de multibinders
@@ -244,8 +248,7 @@ letHead = do
                     return (isRec, (v, ty), [])
     sugared isRec = do v <- var
                        bs <- binders
-                       reservedOp ":"
-                       ty <- typeP
+                       ty <- annot
                        return (isRec, (v, ty), bs)
 
 letexp :: P STerm

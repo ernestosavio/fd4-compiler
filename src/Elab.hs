@@ -20,7 +20,7 @@ module Elab ( elab, elabDecl ) where
 import Common   ( Pos )
 import Lang
 import Subst
-import MonadFD4 ( MonadFD4, failPosFD4, lookupTySyn )
+import MonadFD4 ( MonadFD4, failPosFD4, lookupTySyn, freshTy )
 import Control.Monad (mapM_)
 import PPrint ( ppName )
 
@@ -113,38 +113,46 @@ elab' env (SLet p True (f,rty) bs def body) =
                       (SLam p (map single rest) def) body)
 
 
+-- Transforma un SType (tipo superficial) en un tipo core (Type).
+-- Los terminos que no reciben anotaciones (SVarTy Nothing) pasan a ser tipados
+-- con una variable de tipo fresca (SVarTy (Just name)).
+--
+-- Al agregar polimorfismo, el único cambio realizado en Elab.hs
+-- (obviando la transformación de tipos a esquemas en elabDecl) fue
+-- extender la elaboración de tipos para nuestro nuevo constructor:
+-- SVarTy ---> VarTy
 -- | 'elabType' transforma un tipo superficial del lenguaje en un tipo core
 elabType :: MonadFD4 m => Pos -> SType -> m Type
+elabType _ (SVarTy _) = freshTy -- Perdemos el supuesto nombre dado por el usuario 
 elabType _ SNatTy = return NatTy
 elabType _ SUnitTy = return UnitTy
 elabType p (STupleTy st1 st2) = TupleTy <$> elabType p st1 <*> elabType p st2
 elabType p (SFunTy st1 st2) = FunTy <$> elabType p st1 <*> elabType p st2
-elabType p (SType name) = do
+elabType p (SSynTy name) = do
   synTy <- lookupTySyn name
   case synTy of
     Nothing -> failPosFD4 p $ "Sinónimo no declarado " ++ ppName name
     Just ty -> return (SynTy name ty)
     
 
-
 -- | Elabora una declaración superficial, desugarando los argumentos y el
 -- @rec@ igual que en los términos. El tipo completo de la declaración se
 -- calcula a partir de los binders y el tipo de retorno declarado.
 elabDecl :: MonadFD4 m => SDecl -> m (Decl Term)
-elabDecl (SDeclTerm p False v []  ty body) = DeclTerm p v <$> elabType p ty <*> elab body
+elabDecl (SDeclTerm p False v []  ty body) = DeclTerm p v <$> (monoTy <$> (elabType p ty)) <*> elab body
 elabDecl (SDeclTerm p False f bs rty body) =
   let 
     bs' = expandBinders bs
     tty = buildFunTy bs' rty
   in
-    DeclTerm p f <$> elabType p tty <*> elab (SLam p bs body)
+    DeclTerm p f <$> (monoTy <$> (elabType p tty)) <*> elab (SLam p bs body)
 
 elabDecl (SDeclTerm p True f bs rty body) = case expandBinders bs of
       [] -> failPosFD4 p "let rec requiere al menos un argumento"
       [(x,xty)] ->
         let 
           fty  = SFunTy xty rty -- Necesito crear el tipo para usarlo en SFix
-        in  DeclTerm p f <$> elabType p fty <*> elab (SFix p (f,fty) [([x],xty)] body) -- fty' :: Type y fty, xty :: SType
+        in  DeclTerm p f <$> (monoTy <$> (elabType p fty)) <*> elab (SFix p (f,fty) [([x],xty)] body) -- fty' :: Type y fty, xty :: SType
       (x,xty):rest ->
         elabDecl (SDeclTerm p True f [single (x,xty)] (buildFunTy rest rty)
                         (SLam p (map single rest) body))
