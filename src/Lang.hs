@@ -50,7 +50,7 @@ data STy name =
     | SFunTy (STy name) (STy name)
     | SUnitTy 
     | STupleTy (STy name) (STy name)
-    | SVarTy name
+    | SVarTy (Maybe name)
     | SSynTy name
     deriving (Show,Eq)
 
@@ -223,40 +223,40 @@ freeVarsTy :: Type -> [Name]
 freeVarsTy (VarTy name)      = [name]
 freeVarsTy (FunTy ty1 ty2)   =  
   let
-    xs = freeVarsTy ty1
-    ys = freeVarsTy ty2
+    ftv1 = freeVarsTy ty1
+    ftv2 = freeVarsTy ty2
   in
-    xs ++ ys
+    ftv1 ++ ftv2 
 freeVarsTy (TupleTy ty1 ty2) =
   let
-    xs = freeVarsTy ty1
-    ys = freeVarsTy ty2
+    ftv1 = freeVarsTy ty1
+    ftv2 = freeVarsTy ty2
   in
-    xs ++ ys
+    ftv1 ++ftv2 
 freeVarsTy (SynTy _ ty)      = freeVarsTy ty
 freeVarsTy _                 = []
 
 freeVarsScheme :: TyScheme -> [Name]
-freeVarsScheme (Forall xs ty) =
+freeVarsScheme (Forall btv ty) =
   let
-    ys = freeVarsTy ty
+    ftv = freeVarsTy ty
   in
-    ys \\ xs
+    ftv \\ btv
 
 freeVarsEnv :: [(Name, TyScheme)] -> [Name]
 freeVarsEnv []                = []
 freeVarsEnv ((_, sch) : rest) =
   let
-    xs = freeVarsScheme sch
+    ftv = freeVarsScheme sch
   in
-    xs ++ (freeVarsEnv rest)
+    ftv ++ (freeVarsEnv rest)
 
 checkOccursCheck :: Name -> Type -> Either UnifyErr TySubst
 checkOccursCheck name ty =
   let
-    xs = freeVarsTy ty
+    ftv = freeVarsTy ty
   in
-    if elem name xs
+    if elem name ftv
       then Left (Occurs name ty)
       else Right (M.singleton name ty)
 
@@ -279,12 +279,9 @@ equivalentTypes ty ty'                     = equivalentTypes' ty ty'
     equivalentTypes' _ _                                   = False
 
 transType :: Type -> SType
-transType (VarTy name)      = SVarTy name
+transType (VarTy name)     = SVarTy (Just name)
 transType NatTy             = SNatTy
 transType UnitTy            = SUnitTy
 transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)
 transType (TupleTy ty1 ty2) = STupleTy (transType ty1) (transType ty2)
 transType (SynTy name _)    = SSynTy name
-
-
-

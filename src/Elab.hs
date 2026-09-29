@@ -114,14 +114,16 @@ elab' env (SLet p True (f,rty) bs def body) =
 
 
 -- Transforma un SType (tipo superficial) en un tipo core (Type).
--- Los terminos que no reciben anotaciones (SVarTy) pasan a ser tipados
--- con una variable de tipo fresca.
--- orFresh :: MonadFD4 m => SType -> m Type
--- orFresh SVarTy = freshTy
-
+-- Los terminos que no reciben anotaciones (SVarTy Nothing) pasan a ser tipados
+-- con una variable de tipo fresca (SVarTy (Just name)).
+--
+-- Al agregar polimorfismo, el único cambio realizado en Elab.hs
+-- (obviando la transformación de tipos a esquemas en elabDecl) fue
+-- extender la elaboración de tipos para nuestro nuevo constructor:
+-- SVarTy ---> VarTy
 -- | 'elabType' transforma un tipo superficial del lenguaje en un tipo core
 elabType :: MonadFD4 m => Pos -> SType -> m Type
-elabType _ (SVarTy _) = freshTy
+elabType _ (SVarTy _) = freshTy -- Perdemos el supuesto nombre dado por el usuario 
 elabType _ SNatTy = return NatTy
 elabType _ SUnitTy = return UnitTy
 elabType p (STupleTy st1 st2) = TupleTy <$> elabType p st1 <*> elabType p st2
@@ -132,7 +134,6 @@ elabType p (SSynTy name) = do
     Nothing -> failPosFD4 p $ "Sinónimo no declarado " ++ ppName name
     Just ty -> return (SynTy name ty)
     
-
 
 -- | Elabora una declaración superficial, desugarando los argumentos y el
 -- @rec@ igual que en los términos. El tipo completo de la declaración se

@@ -115,26 +115,10 @@ lookupTermDecl nm = do
       hasName nm (DeclTerm { declName = nm' }) = nm == nm'
       hasName _ _                              = False
 
--- lookup de un sinónimo
---lookupSynDecl :: MonadFD4 m => Name -> m (Maybe Type)
---lookupSynDecl nm = do
---     s <- get
---     case filter (hasName nm) (glbTypes s) of
---       (DeclType { declBodyTy=ty }):_ -> return (Just ty)
---       [] -> return Nothing
---       
---   where 
---      hasName :: Name -> Decl a -> Bool
---      hasName nm (DeclType { declName = nm' }) = nm == nm'
---      hasName nm _                             = False
-
-
--- lookup de 
 lookupTy :: MonadFD4 m => Name -> m (Maybe TyScheme)
 lookupTy nm = do
       s <- get
       return $ lookup nm (tyEnv s)
-
 
 lookupTySyn :: MonadFD4 m => Name -> m (Maybe Type)
 lookupTySyn nm = do

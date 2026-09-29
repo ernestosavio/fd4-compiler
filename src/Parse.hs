@@ -108,7 +108,7 @@ annot :: P SType
 annot = do 
           (reservedOp ":" *> typeP)
           <|>
-          return (SVarTy "Nothing")
+          return (SVarTy Nothing)
 
 const :: P Const
 const = CNat <$> num
