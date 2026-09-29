@@ -320,7 +320,6 @@ ppDecl (DeclTerm _ x sch t) = do
   s <- gets glbTerms
   let ns = map declName s
       sch'@(Forall prettyBtv prettyTy) = prettyScheme sch
-      t' = applyScheme sch' t
       (isRec, bs, rty, def) = case resugarDef fst ns x prettyTy t of
         Just r  -> r
         Nothing -> (False, [], transType prettyTy, openAll fst ns t)
