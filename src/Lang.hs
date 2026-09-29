@@ -260,6 +260,28 @@ checkOccursCheck name ty =
       then Left (Occurs name ty)
       else Right (M.singleton name ty)
 
+substVarTy :: Name -> Name -> Type -> Type
+substVarTy oldName newName ty@(VarTy name)   = 
+  if (name == oldName) then (VarTy newName) else ty
+substVarTy oldName newName (FunTy ty1 ty2)   =
+  let
+    ty1' = substVarTy oldName newName ty1
+    ty2' = substVarTy oldName newName ty2
+  in
+    FunTy ty1' ty2'
+substVarTy oldName newName (TupleTy ty1 ty2) =
+  let
+    ty1' = substVarTy oldName newName ty1
+    ty2' = substVarTy oldName newName ty2
+  in
+    TupleTy ty1' ty2'
+substVarTy oldName newName (SynTy name ty)   =
+  let 
+    ty' = substVarTy oldName newName ty
+  in
+    SynTy name ty'
+substVarTy _ _ ty                            = ty
+
 equivalentTypes :: Type -> Type -> Bool
 equivalentTypes (SynTy _ ty) ty'           = equivalentTypes ty ty'
 equivalentTypes ty' (SynTy _ ty)           = equivalentTypes ty ty'

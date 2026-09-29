@@ -74,28 +74,6 @@ generalize env ty =
   in
     Forall boundVars ty
 
-substVarTy :: Name -> Name -> Type -> Type
-substVarTy oldName newName ty@(VarTy name)   = 
-  if (name == oldName) then (VarTy newName) else ty
-substVarTy oldName newName (FunTy ty1 ty2)   =
-  let
-    ty1' = substVarTy oldName newName ty1
-    ty2' = substVarTy oldName newName ty2
-  in
-    FunTy ty1' ty2'
-substVarTy oldName newName (TupleTy ty1 ty2) =
-  let
-    ty1' = substVarTy oldName newName ty1
-    ty2' = substVarTy oldName newName ty2
-  in
-    TupleTy ty1' ty2'
-substVarTy oldName newName (SynTy name ty)   =
-  let 
-    ty' = substVarTy oldName newName ty
-  in
-    SynTy name ty'
-substVarTy _ _ ty                            = ty
-
 instantiate :: MonadFD4 m => TyScheme -> m Type
 instantiate (Forall [] ty)               = return ty
 instantiate (Forall (name : restBtv) ty) = do
@@ -138,13 +116,13 @@ unifyExpect :: MonadFD4 m => Pos -> Type -> Type -> m TySubst
 unifyExpect p ty1 ty2 =
   case mgu ty1 ty2 of
     Left (Mismatch ty1' ty2') ->
-      failPosFD4 p $ "unify: Mismatch with types" ++
-                       ppTy (transType ty1) ++ "and" ++ ppTy (transType ty2) ++ 
-                       ". Mismatch in: " ++ ppTy (transType ty1') ++ "=" ++ ppTy (transType ty2')
+      failPosFD4 p $ "unify: Mismatch with types " ++
+                       ppTy (transType ty1) ++ " and " ++ ppTy (transType ty2) ++ 
+                       ". Mismatch in " ++ ppTy (transType ty1') ++ " = " ++ ppTy (transType ty2')
     Left (Occurs name ty)     -> 
-      failPosFD4 p $ "unify: OccursCheck with types" ++
-                       ppTy (transType ty1) ++ "and" ++ ppTy (transType ty2) ++
-                       ". OccursCheck in" ++ ppName name ++ "with" ++ ppTy (transType ty)
+      failPosFD4 p $ "unify: OccursCheck with types " ++
+                       ppTy (transType ty1) ++ " and " ++ ppTy (transType ty2) ++
+                       ". OccursCheck in " ++ ppName name ++ " with " ++ ppTy (transType ty)
     Right s                   -> return s
 
 ------------------------------- Inferidor.  --------------------------------
