@@ -37,17 +37,18 @@ applyTy s ty@(VarTy name) =
     Just ty' -> ty'
 
 compose :: TySubst -> TySubst -> TySubst
-compose s2 s1 = 
-  let
-    s1' = M.mapWithKey (aux s2) s1
-  in
-    M.union s1' s2
-  where
-  aux :: TySubst -> Name -> Type -> Type
-  aux s name t1 =
-    case M.lookup name s of
-      Nothing -> t1
-      Just t2 -> t2
+compose s2 s1 = M.union (M.map (applyTy s2) s1) s2
+-- compose s2 s1 = 
+--   let
+--     s1' = M.mapWithKey (aux s2) s1
+--   in
+--     M.union s1' s2
+--   where
+--   aux :: TySubst -> Name -> Type -> Type
+--   aux s name t1 =
+--     case M.lookup name s of
+--       Nothing -> t1
+--       Just t2 -> t2
 
 applyScheme :: TySubst -> TyScheme -> TyScheme
 applyScheme s (Forall btv ty) = 
