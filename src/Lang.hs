@@ -220,21 +220,24 @@ freeVars tm = nubSort $ go tm [] where
 
 -- | Obtiene los nombres de variables libres dentro de un tipo.
 freeVarsTy :: Type -> [Name]
-freeVarsTy (VarTy name)      = [name]
-freeVarsTy (FunTy ty1 ty2)   =  
-  let
-    ftv1 = freeVarsTy ty1
-    ftv2 = freeVarsTy ty2
-  in
-    ftv1 ++ ftv2 
-freeVarsTy (TupleTy ty1 ty2) =
-  let
-    ftv1 = freeVarsTy ty1
-    ftv2 = freeVarsTy ty2
-  in
-    ftv1 ++ftv2 
-freeVarsTy (SynTy _ ty)      = freeVarsTy ty
-freeVarsTy _                 = []
+freeVarsTy ty = nubSort $ go ty 
+  where
+  go :: Type -> [Name]
+  go (VarTy name)      = [name]
+  go (FunTy ty1 ty2)   =  
+    let
+      ftv1 = go ty1
+      ftv2 = go ty2
+    in
+      ftv1 ++ ftv2 
+  go (TupleTy ty1 ty2) =
+    let
+      ftv1 = go ty1
+      ftv2 = go ty2
+    in
+      ftv1 ++ ftv2 
+  go (SynTy _ t)       = go t
+  go _                 = []
 
 freeVarsScheme :: TyScheme -> [Name]
 freeVarsScheme (Forall btv ty) =
