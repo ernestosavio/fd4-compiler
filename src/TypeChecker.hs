@@ -102,12 +102,15 @@ mgu type1 type2           = mgu' type1 type2
     s1 <- mgu ty1 ty1'
     s2 <- mgu (applyTy s1 ty2) (applyTy s1 ty2')
     return (compose s2 s1)
-  mgu' (VarTy varName1) ty@(VarTy varName2)  = 
-    if (varName1 == varName2)
-      then Right (M.empty) 
-      else Right (M.singleton varName1 ty)
-  mgu' (VarTy varName) ty                    = checkOccursCheck varName ty
-  mgu' ty (VarTy varName)                    = checkOccursCheck varName ty
+  mgu' (VarTy varName1) (VarTy varName2)     = checkFlexibleRigid varName1 varName2
+  mgu' ty1@(VarTy varName) ty2               = do 
+    if flexible varName 
+      then checkOccursCheck varName ty2
+      else Left (Mismatch ty1 ty2)
+  mgu' ty1 ty2@(VarTy varName)               = do
+    if flexible varName 
+      then checkOccursCheck varName ty1
+      else Left (Mismatch ty1 ty2)
   mgu' ty1 ty2                               =
     if equivalentTypes ty1 ty2 
       then Right (M.empty) 
@@ -124,6 +127,11 @@ unifyExpect p ty1 ty2 =
       failPosFD4 p $ "unify: OccursCheck with types " ++
                        ppTy (transType ty1) ++ " and " ++ ppTy (transType ty2) ++
                        ". OccursCheck in " ++ ppName name ++ " with " ++ ppTy (transType ty)
+    Left (FlexibleRigid varName1 varName2)     -> do
+      let (rigidVar, var) = if flexible varName1 then (varName2, varName1) else (varName1, varName2)
+      failPosFD4 p $ "unify: variable " ++ ppName rigidVar ++ " is rigid and can not be unified with " ++
+                      ppName var ++ ". In types: " ++ ppTy (transType ty1) ++ " and " ++
+                      ppTy (transType ty2)
     Right s                   -> return s
 
 ------------------------------- Inferidor.  --------------------------------

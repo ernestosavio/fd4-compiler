@@ -36,7 +36,7 @@ langDef :: LanguageDef u
 langDef = emptyDef {
          commentLine    = "#",
          reservedNames = ["let", "rec","fun", "fix", "then", "else","in",
-                           "ifz", "print","Nat","type", "Unit", "fst", "snd"],
+                           "ifz", "print","Nat","type", "Unit", "fst", "snd", "'"],
          reservedOpNames = ["->",":","=","+","-", "*"]
         }
 
@@ -84,10 +84,18 @@ getPos :: P Pos
 getPos = do pos <- getPosition
             return $ Pos (sourceLine pos) (sourceColumn pos)
 
+rigidVar :: P SType
+rigidVar = do
+  _ <- char '\''
+  tyId <- identifier
+  let ty = '\'' : tyId
+  return (SVarTy (Just ty))
+
 tyatom :: P SType
 tyatom = (reserved "Nat" >> return SNatTy)
          <|> (reserved "Unit" >> return SUnitTy)
          <|> (SSynTy <$> tyIdentifier)
+         <|> rigidVar
          <|> parens typeP
 
 typeP' :: P SType
