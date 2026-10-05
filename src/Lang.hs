@@ -21,7 +21,7 @@ Definiciones de distintos tipos de datos:
 module Lang where
 
 import                 Common                         ( Pos )
-import                 Data.List.Extra                ( nubSort, (\\) )
+import                 Data.List.Extra                ( nubSort, (\\), isPrefixOf )
 import qualified       Data.Map.Strict          as M
 
 -- | AST de términos superficiales.
@@ -90,7 +90,7 @@ type TyScheme = TyScheme' Name Type
 
 type TySubst = M.Map Name Type                 -- Data.Map.Strict 
 
-data UnifyErr = Mismatch Type Type | Occurs Name Type
+data UnifyErr = Mismatch Type Type | Occurs Name Type | FlexibleRigid Name Name
 
 monoTy :: Type -> TyScheme
 monoTy = Forall []
@@ -220,21 +220,24 @@ freeVars tm = nubSort $ go tm [] where
 
 -- | Obtiene los nombres de variables libres dentro de un tipo.
 freeVarsTy :: Type -> [Name]
-freeVarsTy (VarTy name)      = [name]
-freeVarsTy (FunTy ty1 ty2)   =  
-  let
-    ftv1 = freeVarsTy ty1
-    ftv2 = freeVarsTy ty2
-  in
-    ftv1 ++ ftv2 
-freeVarsTy (TupleTy ty1 ty2) =
-  let
-    ftv1 = freeVarsTy ty1
-    ftv2 = freeVarsTy ty2
-  in
-    ftv1 ++ftv2 
-freeVarsTy (SynTy _ ty)      = freeVarsTy ty
-freeVarsTy _                 = []
+freeVarsTy ty = nubSort $ go ty 
+  where
+  go :: Type -> [Name]
+  go (VarTy name)      = [name]
+  go (FunTy ty1 ty2)   =  
+    let
+      ftv1 = go ty1
+      ftv2 = go ty2
+    in
+      ftv1 ++ ftv2 
+  go (TupleTy ty1 ty2) =
+    let
+      ftv1 = go ty1
+      ftv2 = go ty2
+    in
+      ftv1 ++ ftv2 
+  go (SynTy _ t)       = go t
+  go _                 = []
 
 freeVarsScheme :: TyScheme -> [Name]
 freeVarsScheme (Forall btv ty) =
@@ -259,6 +262,15 @@ checkOccursCheck name ty =
     if elem name ftv
       then Left (Occurs name ty)
       else Right (M.singleton name ty)
+
+checkFlexibleRigid :: Name -> Name -> Either UnifyErr TySubst
+checkFlexibleRigid varName1 varName2 = 
+  if (varName1 == varName2)
+    then Right (M.empty)
+    else case ((flexible varName1), (flexible varName2)) of
+           (True, _) -> Right (M.singleton varName1 (VarTy varName2))
+           (_, True) -> Right (M.singleton varName2 (VarTy varName1))
+           (_, _) -> Left (FlexibleRigid varName1 varName2)
 
 substVarTy :: Name -> Name -> Type -> Type
 substVarTy oldName newName ty@(VarTy name)   = 
@@ -307,3 +319,8 @@ transType UnitTy            = SUnitTy
 transType (FunTy ty1 ty2)   = SFunTy (transType ty1) (transType ty2)
 transType (TupleTy ty1 ty2) = STupleTy (transType ty1) (transType ty2)
 transType (SynTy name _)    = SSynTy name
+
+-- Una variable flexible es una variable de tipo fresca. Dada
+-- internamente por freshTy.
+flexible :: Name -> Bool
+flexible name = isPrefixOf "_" name
