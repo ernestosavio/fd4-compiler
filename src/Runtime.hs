@@ -19,31 +19,23 @@ data RTm =
   | RTuple RTm RTm
   | RUnaryOp UnaryOp RTm
 
-data RValue = RVNat Int | RVUnit | RVTuple RValue RValue | RVClos Clos
+data RVal = RVNat Int | RVUnit | RVTuple RVal RVal | RVClos Clos
 data Clos = ClosFun REnv RTm | ClosFix REnv RTm
 
-type REnv = [RValue]
+type REnv = [RVal]
 
 data Frame = KArgs REnv RTm
            | KClos Clos
-           | KIfZ REnv RTm 
-           | KBinOp REnv RTm
-           | KVBinOp RTm
-           | KPrint String RTm
+           | KIfZ REnv RTm RTm
+           | KBinOp BinaryOp REnv RTm
+           | KVBinOp BinaryOp RVal
+           | KPrint String
+           | KLet REnv RTm
+           | KTuple REnv RTm
+           | KVTuple RVal
+           | KUnaryOp UnaryOp
 
 type Kont = [Frame]
-
-{-
-
-TTerm var i -> TTerm var reemplazada por i
-TTerm -> RTm
-
-lower' :: cont
-
-
-transformo ++ resto
-
--}
 
 tterm2rtm :: TTerm -> M.Map Name Int -> RTm
 tterm2rtm (V _ (Global name)) env = 
@@ -53,10 +45,11 @@ tterm2rtm (V _ (Global name)) env =
     Just i  -> RV i
 tterm2rtm (V _ (Free name)) _ = 
   error ("Ver (no deberian llegar terminos abiertos a tterm2rtm" ++ name)
-tterm2rtm (V _ (Bound i)) env = RV (i + (M.size env))
+tterm2rtm (V _ (Bound i)) _ = RV i
 tterm2rtm (Const _ (CNat i)) _ = RNat i
 tterm2rtm (Const _ CUnit) _ = RUnit
-tterm2rtm (Lam _ _ _ (Sc1 tm)) env = RLam $ tterm2rtm tm env
+tterm2rtm (Lam _ _ _ (Sc1 tm)) env = 
+  RLam $ tterm2rtm tm (M.map (\i -> i + 1) env)
 tterm2rtm (App _ tm1 tm2) env = 
   let
     rtm1 = tterm2rtm tm1 env 
@@ -70,7 +63,8 @@ tterm2rtm (BinaryOp _ op tm1 tm2) env =
     rtm2 = tterm2rtm tm2 env
   in
     RBinaryOp op rtm1 rtm2
-tterm2rtm (Fix _ _ _ _ _ (Sc2 tm)) env = RFix $ tterm2rtm tm env
+tterm2rtm (Fix _ _ _ _ _ (Sc2 tm)) env = 
+  RFix $ tterm2rtm tm (M.map (\i -> i + 1) env)
 tterm2rtm (IfZ _ tm1 tm2 tm3) env =
   let
     rtm1 = tterm2rtm tm1 env 
@@ -81,7 +75,7 @@ tterm2rtm (IfZ _ tm1 tm2 tm3) env =
 tterm2rtm (Let _ _ _ tm1 (Sc1 tm2)) env =
   let
     rtm1 = tterm2rtm tm1 env 
-    rtm2 = tterm2rtm tm2 env
+    rtm2 = tterm2rtm tm2 (M.map (\i -> i + 1) env)
   in
     RLet rtm1 rtm2
 tterm2rtm (Tuple _ tm1 tm2) env =
@@ -100,12 +94,11 @@ lower :: Module -> RTm
 lower decls = lower' decls M.empty
   where
   lower' :: Module -> M.Map Name Int -> RTm
-  lower' [(DeclTerm _ name _ bodyTerm)] env =
-    tterm2rtm bodyTerm (M.insert name 0 env)
+  lower' [(DeclTerm _ _ _ bodyTerm)] env = tterm2rtm bodyTerm env -- No tenemos declaraciones recursivas
   lower' ((DeclTerm _ name _ bodyTerm) : ds) env =
     let
-      newEnv = M.insert name 0 env
-      rtmBody = tterm2rtm bodyTerm newEnv
+      rtmBody = tterm2rtm bodyTerm env -- No tenemos declaraciones recursivas
+      newEnv = M.insert name 0 (M.map (\i -> i + 1) env)
       rtmDecls = lower' ds newEnv
     in
       RLet rtmBody rtmDecls
