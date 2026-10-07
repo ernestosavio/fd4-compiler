@@ -1,3 +1,5 @@
+module Runtime where
+
 import Lang
 
 
@@ -16,4 +18,30 @@ data RTm =
   | RPair RTm RTm
   | RUnaryOp UnaryOp RTm
 
+data RValue = RVNat Int | RVUnit | RVTuple RValue RValue | RVClos Clos
+data Clos = ClosFun REnv RTm | ClosFix REnv RTm
+
+type REnv = [RValue]
+
+data Frame = KArgs REnv RTm
+           | KClos Clos
+           | KIfZ REnv RTm 
+           | KBinOp REnv RTm
+           | KVBinOp RTm
+           | KPrint String RTm
+
+type Kont = [Frame]
+
+-- Siempre llegara una lista de declaraciones no vacia. Si es vacia, 
+-- terminamos en main.
+lower :: Module -> RTm
+lower (decl@(DeclTerm _ n _ bodyTerm):decls) =
+  let
+    closedDecl = close n bodyTerm
+    rTm = _ closedDecl
+    decls' = map (close n) decls
+    
+  in
+    RLet closedDecl ...
   
+
