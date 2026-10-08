@@ -35,7 +35,7 @@ synEnv g = map (\d -> (declName d, declBodyTy d)) (glbTypes g)
 data Mode =
     Typecheck
   | Eval
-  | Cek
+  | Cek Bool
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode
@@ -43,4 +43,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv  [] [] 0
+initialEnv = GlEnv  [] [] 0 0 0 0

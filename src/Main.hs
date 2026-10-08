@@ -13,7 +13,7 @@ module Main where
 
 import Control.Monad.Trans
 import Data.Char ( isSpace )
-import Control.Monad ( mapM_, filterM)
+import Control.Monad ( mapM_, filterM, when )
 import Control.Exception ( catch , IOException )
 import System.IO ( hPrint, stderr, hPutStrLn )
 
@@ -36,10 +36,12 @@ import Runtime ( lower, RTm )
 parseMode :: Parser (Mode,Bool)
 parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
+      <|> flag' (Cek True) (long "ceks" <> short 'C' <> help "Imprimir estadísticas de la máquina CEK")
+      <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
-      <|> flag Cek Cek (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
       )
    <*> pure False
+
 
 -- | Parser de opciones general, consiste de un modo y una lista de archivos a procesar
 parseArgs :: Parser (Mode,Bool, [FilePath])
@@ -81,11 +83,20 @@ compileFile f = do
     decls <- loadFile f
     m <- getMode 
     case m of
-      Cek -> do
+      Cek b -> do
         rtm <- handleDeclsCek decls
-        seek rtm [] []
-        return ()
 
+        _ <- seek rtm [] []
+
+        when b $ do
+          c <- getTransCont
+          kMax <- getKMax
+          _ <- liftIO $ hPutStrLn stderr ("La cantidad de transiciones realizadas en la máquina CEk: " 
+                                          ++ show c
+                                          ++ "\n"
+                                          ++ "El tamaño máximo de la continuación es: "
+                                          ++ show kMax)
+          return ()
       _ -> mapM_ handleDecl decls
 
 
