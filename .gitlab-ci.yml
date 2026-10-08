@@ -52,9 +52,9 @@ build:
 test:
   stage: test
   needs: [build]
-  before_script:
-    - apt-get update
-    - apt-get install -y libgc-dev pkg-config
+  # before_script:
+  #   - apt-get update
+  #   - apt-get install -y libgc-dev pkg-config
   cache: [] # no hace falta la cache, aca usa el artifact
   variables:
     EXE: $CI_PROJECT_DIR/bin/compiladores2026
