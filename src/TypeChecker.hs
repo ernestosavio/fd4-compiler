@@ -17,12 +17,8 @@ import MonadFD4
 import PPrint
 import Subst
 import Common
-import Control.Monad ( when )
-import Foreign (allocaArray0)
-import Data.Maybe (Maybe(Nothing))
 import                     Data.List.Extra                ((\\))
 import qualified           Data.Map.Strict          as M
-import GHC.Base (TyCon(TyCon))
 
 ----------------------------- Sustituciones ---------------------------------
 applyTy :: TySubst -> Type -> Type

@@ -64,7 +64,7 @@ VM	:= ./vm/macc
 CC  := gcc
 CFLAGS := -lgc
 
-EXTRAFLAGS	:=
+EXTRAFLAGS	:= 
 
 # Las reglas a chequear: cada backend activo sobre los good/, y el rechazo
 # de los fail/.
