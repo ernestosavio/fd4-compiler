@@ -31,6 +31,11 @@ module MonadFD4 (
   addCont,
   freshTy,
   catchErrors,
+  addTransCont,
+  getTransCont,
+  modifyKCont,
+  getKMax,
+  getKCont,
   MonadFD4,
   module Control.Monad.Except,
   module Control.Monad.State)
@@ -66,7 +71,6 @@ y otras operaciones derivadas de ellas, como por ejemplo
 -}
 class (MonadIO m, MonadState GlEnv m, MonadError Error m, MonadReader Conf m) => MonadFD4 m where
 
-
 freshTy  :: MonadFD4 m => m Type
 freshTy = do 
   n <- gets glbCont
@@ -75,6 +79,27 @@ freshTy = do
 
 addCont :: MonadFD4 m => m ()
 addCont = modify (\s -> (s { glbCont = 1 + glbCont s }))
+
+addTransCont :: MonadFD4 m => m ()
+addTransCont = modify (\s -> (s { glbTransCont = 1 + glbTransCont s }))
+
+getTransCont :: MonadFD4 m => m Int
+getTransCont = gets glbTransCont
+
+modifyKCont :: MonadFD4 m => Int -> m ()
+modifyKCont n = do
+  cont <- getKCont
+  let newKCont = cont + n
+  m <- getKMax
+  if newKCont > m 
+    then modify (\s -> (s { glbKMax = newKCont, glbKCont = newKCont }))
+    else modify (\s -> (s { glbKCont = newKCont }))
+
+getKCont :: MonadFD4 m => m Int
+getKCont = gets glbKCont
+
+getKMax:: MonadFD4 m => m Int
+getKMax = gets glbKMax
 
 getOpt :: MonadFD4 m => m Bool
 getOpt = asks opt

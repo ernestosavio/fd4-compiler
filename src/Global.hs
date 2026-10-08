@@ -12,9 +12,14 @@ module Global where
 import Lang
 
 -- Modificamos el tipo para incluir un entorno para los sinónimos de tipos
+-- TP4 Cek: Modificamos para agregar contador de transiciones y profundidad 
+-- maxima de la continuación.
 data GlEnv = GlEnv {glbTerms :: [Decl TTerm], 
                     glbTypes :: [Decl TTerm],
-                    glbCont :: Int}
+                    glbCont :: Int,
+                    glbKMax :: Int,
+                    glbKCont :: Int,
+                    glbTransCont :: Int}
 
 -- ^ Entorno de tipado de declaraciones globales
 tyEnv :: GlEnv ->  [(Name, TyScheme)]
