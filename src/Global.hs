@@ -30,6 +30,7 @@ synEnv g = map (\d -> (declName d, declBodyTy d)) (glbTypes g)
 data Mode =
     Typecheck
   | Eval
+  | Cek
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode

@@ -41,7 +41,7 @@ tterm2rtm :: TTerm -> M.Map Name Int -> RTm
 tterm2rtm (V _ (Global name)) env = 
   case M.lookup name env of
     Nothing -> 
-      error ("Las variables globales deben haber estado definidas antes")
+      error "Las variables globales deben haber estado definidas antes"
     Just i  -> RV i
 tterm2rtm (V _ (Free name)) _ = 
   error ("Ver (no deberian llegar terminos abiertos a tterm2rtm" ++ name)
@@ -49,7 +49,7 @@ tterm2rtm (V _ (Bound i)) _ = RV i
 tterm2rtm (Const _ (CNat i)) _ = RNat i
 tterm2rtm (Const _ CUnit) _ = RUnit
 tterm2rtm (Lam _ _ _ (Sc1 tm)) env = 
-  RLam $ tterm2rtm tm (M.map (\i -> i + 1) env)
+  RLam $ tterm2rtm tm (M.map (+ 1) env)
 tterm2rtm (App _ tm1 tm2) env = 
   let
     rtm1 = tterm2rtm tm1 env 
@@ -64,7 +64,7 @@ tterm2rtm (BinaryOp _ op tm1 tm2) env =
   in
     RBinaryOp op rtm1 rtm2
 tterm2rtm (Fix _ _ _ _ _ (Sc2 tm)) env = 
-  RFix $ tterm2rtm tm (M.map (\i -> i + 1) env)
+  RFix $ tterm2rtm tm (M.map (+ 1) env)
 tterm2rtm (IfZ _ tm1 tm2 tm3) env =
   let
     rtm1 = tterm2rtm tm1 env 
@@ -75,7 +75,7 @@ tterm2rtm (IfZ _ tm1 tm2 tm3) env =
 tterm2rtm (Let _ _ _ tm1 (Sc1 tm2)) env =
   let
     rtm1 = tterm2rtm tm1 env 
-    rtm2 = tterm2rtm tm2 (M.map (\i -> i + 1) env)
+    rtm2 = tterm2rtm tm2 (M.map (+ 1) env)
   in
     RLet rtm1 rtm2
 tterm2rtm (Tuple _ tm1 tm2) env =
@@ -94,11 +94,11 @@ lower :: Module -> RTm
 lower decls = lower' decls M.empty
   where
   lower' :: Module -> M.Map Name Int -> RTm
-  lower' [(DeclTerm _ _ _ bodyTerm)] env = tterm2rtm bodyTerm env -- No tenemos declaraciones recursivas
+  lower' [DeclTerm _ _ _ bodyTerm] env = tterm2rtm bodyTerm env -- No tenemos declaraciones recursivas
   lower' ((DeclTerm _ name _ bodyTerm) : ds) env =
     let
       rtmBody = tterm2rtm bodyTerm env -- No tenemos declaraciones recursivas
-      newEnv = M.insert name 0 (M.map (\i -> i + 1) env)
+      newEnv = M.insert name 0 (M.map (+ 1) env)
       rtmDecls = lower' ds newEnv
     in
       RLet rtmBody rtmDecls

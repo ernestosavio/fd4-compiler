@@ -1,4 +1,4 @@
-module CEK where
+module CEK ( seek ) where
 
 import Common
 import Lang
@@ -36,7 +36,7 @@ destroy v2 ((KVBinOp op v1) : krest) = do
   n2 <- checkCekNat v2
   let n = case op of
             Add -> n1 + n2
-            Sub -> n1 - n2
+            Sub -> max 0 (n1 - n2)
       v = RVNat n
   destroy v krest
 destroy c ((KIfZ env rtm1 rtm2) : krest) = do
@@ -86,7 +86,7 @@ destroy v ((KUnaryOp op) : krest) = do
 
 seek :: MonadFD4 m => RTm -> REnv -> Kont -> m RVal
 seek (RV i) env k = 
-  case (env !? i) of
+  case env !? i of
     Nothing -> failFD4 "Bruijn index out of environment range"
     Just v  -> destroy v k
 seek (RNat n) _ k = destroy (RVNat n) k
