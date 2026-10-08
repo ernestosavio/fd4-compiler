@@ -21,7 +21,6 @@ import Common   ( Pos )
 import Lang
 import Subst
 import MonadFD4 ( MonadFD4, failPosFD4, lookupTySyn, freshTy )
-import Control.Monad (mapM_)
 import PPrint ( ppName )
 
 -- | Aplana los multibinders: @[([x,y],σ),([z],τ)]@ pasa a @[(x,σ),(y,σ),(z,τ)]@

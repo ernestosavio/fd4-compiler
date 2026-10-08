@@ -26,7 +26,7 @@ TESTDIRS += tests/tp2-opcional         # anotaciones polimórficas estilo SML (o
 
 # ── Backends a chequear sobre los good/ de las entregas activas ─────────────
 BACKENDS ?= eval
-# BACKENDS += cek        # máquina CEK               (--cek)
+BACKENDS += cek        # máquina CEK               (--cek)
 # BACKENDS += bc         # bytecode + VM en C (macc) (--bytecompile)
 # BACKENDS += bc_h       # bytecode + VM en Haskell  (--runVM)
 # BACKENDS += eval_opt   # eval con optimizaciones   (--eval --optimize)

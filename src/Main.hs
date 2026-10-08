@@ -13,6 +13,7 @@ module Main where
 
 import Control.Monad.Trans
 import Data.Char ( isSpace )
+import Control.Monad ( mapM_, filterM)
 import Control.Exception ( catch , IOException )
 import System.IO ( hPrint, stderr, hPutStrLn )
 
@@ -28,12 +29,15 @@ import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
 import TypeChecker ( tcDecl )
+import CEK ( seek )
+import Runtime ( lower, RTm )
 
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
 parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
+      <|> flag Cek Cek (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
       )
    <*> pure False
 
@@ -75,7 +79,34 @@ loadFile f = do
 compileFile ::  MonadFD4 m => FilePath -> m ()
 compileFile f = do
     decls <- loadFile f
-    mapM_ handleDecl decls
+    m <- getMode 
+    case m of
+      Cek -> do
+        rtm <- handleDeclsCek decls
+        seek rtm [] []
+        return ()
+
+      _ -> mapM_ handleDecl decls
+
+
+handleDeclsCek :: MonadFD4 m => [SDecl] -> m RTm
+handleDeclsCek decls = do 
+  decls' <- mapM handleDeclCekAux' decls
+  decls'' <- filterM fAux decls'
+  let rtm = lower decls''
+  return rtm
+
+  where 
+    fAux :: MonadFD4 m => Decl TTerm -> m Bool
+    fAux (DeclTerm _ _ _ _) = return True
+    fAux _                  = return False
+
+    handleDeclCekAux' :: MonadFD4 m => SDecl -> m (Decl TTerm)
+    handleDeclCekAux' sd = do 
+      td <- elabDecl sd >>= tcDecl
+      addDecl td
+      return td
+
 
 parseIO ::  MonadFD4 m => String -> P a -> String -> m a
 parseIO filename p x = case runP p x filename of
@@ -102,7 +133,7 @@ handleDecl d = do
               td <- typecheckDecl d
               ed <- evalDecl td
               addDecl ed
-
+          _ -> return ()
       where
         typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
         typecheckDecl sd = elabDecl sd >>= tcDecl
