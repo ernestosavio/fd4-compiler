@@ -10,23 +10,22 @@ import qualified       Data.Map.Strict          as M
 
 checkCekNat :: MonadFD4 m => RVal -> m Int
 checkCekNat (RVNat i) = return i
-checkCekNat _ = abort $ "Error de tipo en runtime!"
+checkCekNat _ = abort $ "Error de tipo en runtime (CEK -> RVnat)!"
 
 checkCekClos :: MonadFD4 m => RVal -> m Clos
 checkCekClos (RVClos clos) = return clos
-checkCekClos _ = abort $ "Error de tipo en runtime!"
+checkCekClos _ = abort $ "Error de tipo en runtime (CEK -> RVClos)!"
 
 checkCekTuple :: MonadFD4 m => RVal -> m (RVal, RVal)
 checkCekTuple (RVTuple v1 v2) = return (v1, v2)
-checkCekTuple _ = abort $ "Error de tipo en runtime!"
+checkCekTuple _ = abort  "Error de tipo en runtime! (CEK -> RVTuple)!"
 
 destroy :: MonadFD4 m => RVal -> Kont -> m RVal
 destroy v [] = return v
 destroy v ((KPrint str) : krest) = do
-  v' <- destroy v krest
-  i <- checkCekNat v'
+  i <- checkCekNat v
   printFD4 (str++show i)
-  return v'
+  destroy v krest
 destroy v ((KBinOp op env rtm) : krest) = do
   let newFrame = KVBinOp op v
       newK = newFrame : krest
@@ -58,8 +57,8 @@ destroy v ((KClos clos) : krest) =
         seek rtm newEnv krest
     ClosFix env rtm ->
       let
-        newEnv = v : env
-        newEnv' = (RVClos clos) : newEnv
+        newEnv  = RVClos clos : env
+        newEnv' = v : newEnv
       in
         seek rtm newEnv' krest
 destroy v ((KLet env rtm) : krest) =

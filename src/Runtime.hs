@@ -64,7 +64,7 @@ tterm2rtm (BinaryOp _ op tm1 tm2) env =
   in
     RBinaryOp op rtm1 rtm2
 tterm2rtm (Fix _ _ _ _ _ (Sc2 tm)) env = 
-  RFix $ tterm2rtm tm (M.map (+ 1) env)
+  RFix $ tterm2rtm tm (M.map (+ 2) env)
 tterm2rtm (IfZ _ tm1 tm2 tm3) env =
   let
     rtm1 = tterm2rtm tm1 env 
