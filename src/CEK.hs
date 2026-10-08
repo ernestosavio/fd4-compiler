@@ -10,15 +10,15 @@ import qualified       Data.Map.Strict          as M
 
 checkCekNat :: MonadFD4 m => RVal -> m Int
 checkCekNat (RVNat i) = return i
-checkCekNat _ = abort "Error de tipo en runtime!"
+checkCekNat _ = abort "checkCekNat: Error de tipo en runtime!"
 
 checkCekClos :: MonadFD4 m => RVal -> m Clos
 checkCekClos (RVClos clos) = return clos
-checkCekClos _ = abort "Error de tipo en runtime!"
+checkCekClos _ = abort "checkCekClos: Error de tipo en runtime!"
 
 checkCekTuple :: MonadFD4 m => RVal -> m (RVal, RVal)
 checkCekTuple (RVTuple v1 v2) = return (v1, v2)
-checkCekTuple _ = abort "Error de tipo en runtime!"
+checkCekTuple _ = abort "checkCekTuple: Error de tipo en runtime!"
 
 destroy :: MonadFD4 m => RVal -> Kont -> m RVal
 destroy v k = do
