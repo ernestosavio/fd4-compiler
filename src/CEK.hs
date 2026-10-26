@@ -4,9 +4,7 @@ import Common
 import Lang
 import Runtime
 import MonadFD4 ( MonadFD4, printFD4, failFD4, addTransCont, modifyKCont,  )
-import PPrint
 import                 Data.List.Extra                ( (!?) )
-import qualified       Data.Map.Strict          as M
 
 checkCekNat :: MonadFD4 m => RVal -> m Int
 checkCekNat (RVNat i) = return i

@@ -16,7 +16,7 @@ module Bytecompile
  where
 
 import Lang
-import Runtime (RTm, lower)
+import Runtime (RTm(..), lower)
 import MonadFD4
 
 import qualified Data.ByteString.Lazy as BS
@@ -33,6 +33,17 @@ type Bytecode = [Int]
 newtype Bytecode32 = BC { un32 :: [Word32] }
 
 {- Esta instancia explica como codificar y decodificar Bytecode de 32 bits -}
+{-
+  EXPLICACIÓN CLASE BINARY
+
+    Binary a es la clase de la librería binary (módulo Data.Binary) para los tipos 
+    que se pueden serializar a bytes y reconstruir desde bytes.
+
+  EXPLICACIÓN MÉTODOS:
+
+    put: cómo escribir un valor como bytes
+    get: cómo leerlo de vuelta
+-}
 instance Binary Bytecode32 where
   put (BC bs) = mapM_ putWord32le bs
   get = go
@@ -58,26 +69,66 @@ entero, por ejemplo:
  En lo posible, usar estos códigos exactos para poder ejecutar un
  mismo bytecode compilado en distintas implementaciones de la máquina.
 -}
+pattern NULL :: Opcode
 pattern NULL     = 0
+
+pattern RETURN :: Opcode
 pattern RETURN   = 1
+
+pattern CONST :: Opcode
 pattern CONST    = 2
+
+pattern ACCESS :: Opcode
 pattern ACCESS   = 3
+
+pattern FUNCTION :: Opcode
 pattern FUNCTION = 4
+
+pattern CALL :: Opcode
 pattern CALL     = 5
+
+pattern ADD :: Opcode
 pattern ADD      = 6
+
+pattern SUB :: Opcode
 pattern SUB      = 7
+
+pattern FIX :: Opcode
 pattern FIX      = 9
+
+pattern STOP :: Opcode
 pattern STOP     = 10
+
+pattern SHIFT :: Opcode
 pattern SHIFT    = 11
+
+pattern DROP :: Opcode
 pattern DROP     = 12
+
+pattern PRINT :: Opcode
 pattern PRINT    = 13
+
+pattern PRINTN :: Opcode
 pattern PRINTN   = 14
+
+pattern JUMP :: Opcode
 pattern JUMP     = 15
+
+pattern IFZ :: Opcode
 pattern IFZ      = 16
+
+pattern PAIR :: Opcode
 pattern PAIR     = 17
+
+pattern FST :: Opcode
 pattern FST      = 18
+
+pattern SND :: Opcode
 pattern SND      = 19
+
+pattern UNIT :: Opcode
 pattern UNIT     = 20
+
 
 --función util para debugging: muestra el Bytecode de forma más legible.
 showOps :: Bytecode -> [String]
@@ -113,7 +164,49 @@ showBC = intercalate "; " . showOps
 -- Compilar el termino cerrado, sin consultar las declaraciones globales.
 -- Incluir todos los constructores de RTm: nucleo, Unit y pares.
 bcc :: MonadFD4 m => RTm -> m Bytecode
-bcc _ = failFD4 "TP5: implementar la compilacion de RTm"
+bcc (RV i)     = return [ACCESS,i]
+bcc (RNat n)   = return [CONST,n]
+bcc RUnit      = return [UNIT]
+bcc (RLam rtm) = do
+  bc <- bcc rtm
+  let longBc = length bc
+  return ([FUNCTION, longBc] ++ (bc ++ [RETURN]))
+bcc (RApp rtm1 rtm2) = do
+  bc1 <- bcc rtm1 
+  bc2 <- bcc rtm2
+  return (bc1 ++ (bc2 ++ [CALL]))
+bcc (RPrint str rtm) = do
+  let strBc = string2bc str
+  bc <- bcc rtm
+  return ([PRINT] ++ strBc ++ [NULL, PRINTN] ++ bc)
+bcc (RBinaryOp op rtm1 rtm2) = do 
+  bc1 <- bcc rtm1
+  bc2 <- bcc rtm2
+  case op of
+    Add -> return (bc1 ++ bc2 ++ [ADD])
+    Sub -> return (bc1 ++ bc2 ++ [SUB])
+bcc (RFix rtm) = do
+  bc <- bcc rtm
+  let longBc = length bc
+  return ([FUNCTION, longBc] ++ bc ++ [RETURN, FIX])
+bcc (RIfZ rtm1 rtm2 rtm3) = do 
+  bc1 <- bcc rtm1  
+  bc2 <- bcc rtm2
+  bc3 <- bcc rtm3
+  return ([IFZ] ++ (bc1 ++ (bc2 ++ bc3)))
+bcc (RLet rtm1 rtm2) = do 
+  bc1 <- bcc rtm1 
+  bc2 <- bcc rtm2
+  return (bc1 ++ ([SHIFT] ++ (bc2 ++ [DROP]))) 
+bcc (RTuple rtm1 rtm2) = do
+  bc1 <- bcc rtm1 
+  bc2 <- bcc rtm2
+  return (bc1 ++ (bc2 ++ [PAIR]))
+bcc (RUnaryOp op rtm) = do
+  bc <- bcc rtm
+  case op of
+    Fst -> return (bc ++ [FST])
+    Snd -> return (bc ++ [SND])
 
 -- ord/chr devuelven los codepoints unicode, o en otras palabras
 -- la codificación UTF-32 del caracter.
