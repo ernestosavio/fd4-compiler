@@ -13,7 +13,7 @@ module Main where
 
 import Control.Monad.Trans
 import Data.Char ( isSpace )
-import Control.Monad ( mapM_, filterM, when )
+import Control.Monad (filterM, when )
 import Control.Exception ( catch , IOException )
 import System.IO ( hPrint, stderr, hPutStrLn )
 
@@ -31,6 +31,7 @@ import MonadFD4
 import TypeChecker ( tcDecl )
 import CEK ( seek )
 import Runtime ( lower, RTm )
+import Bytecompile ( Bytecode, bytecompileModule, bcWrite )
 
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
@@ -38,6 +39,8 @@ parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag' (Cek True) (long "ceks" <> short 'C' <> help "Imprimir estadísticas de la máquina CEK")
       <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
+      <|> flag ByteComp ByteComp (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina")
+      <|> flag RunVM RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       )
    <*> pure False
@@ -97,7 +100,31 @@ compileFile f = do
                                           ++ "El tamaño máximo de la continuación es: "
                                           ++ show kMax)
           return ()
+
+      ByteComp -> do
+        bc <- handleDeclsBC decls
+        bcWrite bc f
+        return ()
+
+
       _ -> mapM_ handleDecl decls
+
+handleDeclsBC :: MonadFD4 m => [SDecl] -> m Bytecode
+handleDeclsBC decls = do 
+  decls' <- mapM handleDeclBcAux' decls
+  decls'' <- filterM fAux decls'
+  bytecompileModule decls''
+
+  where 
+    fAux :: MonadFD4 m => Decl TTerm -> m Bool
+    fAux (DeclTerm _ _ _ _) = return True
+    fAux _                  = return False
+
+    handleDeclBcAux' :: MonadFD4 m => SDecl -> m (Decl TTerm)
+    handleDeclBcAux' sd = do 
+      td <- elabDecl sd >>= tcDecl
+      addDecl td
+      return td
 
 
 handleDeclsCek :: MonadFD4 m => [SDecl] -> m RTm

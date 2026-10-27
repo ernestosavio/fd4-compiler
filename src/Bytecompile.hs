@@ -24,8 +24,21 @@ import Data.Binary ( Word32, Binary(put, get), decode, encode )
 import Data.Binary.Put ( putWord32le )
 import Data.Binary.Get ( getWord32le, isEmpty )
 
+import                 Data.List.Extra                ( (!?) )
 import Data.List (intercalate)
 import Data.Char
+import Common (abort)
+
+data Val = 
+           I Int 
+         | VUnit 
+         | VPair Val Val
+         | Fun Env Bytecode 
+         | RA Env Bytecode
+
+type Env = [Val]
+
+type Stack = [Val]
 
 type Opcode = Int
 type Bytecode = [Int]
@@ -245,4 +258,105 @@ bcRead filename = do
               else pure (map fromIntegral ws)
 
 runBC :: MonadFD4 m => Bytecode -> m ()
-runBC _ = failFD4 "TP5: implementar todas las instrucciones de la VM Haskell"
+runBC bc = runBC' bc [] [] 
+
+runBC' :: MonadFD4 m => Bytecode -> Env -> Stack -> m ()
+runBC' [] _ _                       = abort "runBC' must not receive an empty bytecode list"
+runBC' (STOP:_) _ _                 = return () 
+runBC' (NULL:bcs) env stack         = runBC' bcs env stack
+runBC' (CONST:n:bcs) env stack      = 
+  let
+    newVal = I n
+  in 
+    runBC' bcs env (newVal:stack) 
+runBC' (ADD:bcs) env (v1:v2:stack)  = 
+  case (v1,v2) of 
+    (I i, I j) -> 
+      let
+        newVal = I (i + j)
+      in 
+        runBC' bcs env (newVal:stack)
+    _ -> abort "Error de tipo en runtime!: ADD "
+runBC' (SUB:bcs) env (v1:v2:stack)  = 
+  case (v1,v2) of 
+    (I i, I j) -> 
+      let
+        newVal = I (i - j)
+      in 
+        runBC' bcs env (newVal:stack)
+    _ -> abort "Error de tipo en runtime!: SUB "
+runBC' (ACCESS:i:bcs) env stack     = 
+  case env !? i of
+    Nothing -> failFD4 "Bruijn index out of environment range"
+    Just v  -> runBC' bcs env (v:stack)
+runBC' (CALL:bcs) env (v1:v2:stack) = 
+  case v2 of
+    Fun env' bcs' -> 
+      let 
+        newVal = RA env bcs
+      in
+        runBC' bcs' (v1:env') (newVal:stack)
+    _ ->  abort "Error de tipo en runtime!: CALL "   
+runBC' (FUNCTION:l:bcs) env stack   = 
+  let 
+    (cf, c) = splitAt l bcs
+    newVal = Fun env cf
+  in
+    runBC' c env (newVal:stack)
+runBC' (RETURN:_) _ (v1:v2:stack)   = 
+  case v2 of 
+    RA env bcs -> runBC' bcs env (v1:stack)
+    _ ->  abort "Error de tipo en runtime!: RETURN "
+runBC' (SHIFT:bcs) env (v:stack)    = 
+  runBC' bcs (v:env) stack 
+runBC' (DROP:bcs) (v:env) stack     = 
+  runBC' bcs env (v:stack)
+runBC' (PAIR:bcs) env (v2:v1:stack) = 
+  let 
+    newVal = VPair v1 v2
+  in
+    runBC' bcs env (newVal:stack)
+runBC' (FST:bcs) env (v:stack)      = 
+  case v of 
+    VPair v1 _ -> runBC' bcs env (v1:stack)
+    _ -> abort "Error de tipo en runtime!: FST "
+runBC' (SND:bcs) env (v:stack)      = 
+  case v of 
+    VPair _ v2 -> runBC' bcs env (v2:stack)
+    _ -> abort "Error de tipo en runtime!: SND "
+runBC' (UNIT:bcs) env stack         = 
+  let 
+    newVal = VUnit
+  in 
+    runBC' bcs env (newVal:stack)
+runBC' (PRINTN:bcs) env (v:stack)   = 
+  case v of
+    I i -> do 
+      printFD4 (show i) 
+      runBC' bcs env stack
+    _ -> abort "Error de tipo en runtime!: PRINTN "
+runBC' (PRINT:bcs) env stack        = 
+  case break (== NULL) bcs of
+    (strBC, _:bcs') -> 
+      let 
+        str = bc2string strBC
+      in 
+        do
+          printFD4 str                -- Cómo imprimo sin saltos de línea?
+          runBC' bcs' env stack
+    _ -> abort "PRINT sin terminador"
+runBC' (FIX:bcs) env (v:stack)      = 
+  case v of 
+    Fun env' cf -> 
+      let 
+        efix = Fun efix cf : env' 
+        newVal = Fun efix cf
+      in
+        runBC' bcs env (newVal:stack)
+    _ -> abort "Error de tipo en runtime!: FIX "
+runBC' _ _ _ = undefined
+
+-- Cómo defino el IFZ?
+-- Está bien trabajar de esta forma los pattern matching?
+-- Caso del PRINT, cómo imprimo sin salto de línea? Me defino un printFD4 sin salto de línea? 
+-- Está bien definido el Stack?
