@@ -13,7 +13,7 @@ module Main where
 
 import Control.Monad.Trans
 import Data.Char ( isSpace )
-import Control.Monad (filterM, when )
+import Control.Monad (filterM, when, Monad )
 import Control.Exception ( catch , IOException )
 import System.IO ( hPrint, stderr, hPutStrLn )
 
@@ -31,7 +31,7 @@ import MonadFD4
 import TypeChecker ( tcDecl )
 import CEK ( seek )
 import Runtime ( lower, RTm )
-import Bytecompile ( Bytecode, bytecompileModule, bcWrite )
+import Bytecompile ( Bytecode, bytecompileModule, bcWrite, bcRead, runBC,  )
 
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
@@ -85,66 +85,62 @@ compileFile ::  MonadFD4 m => FilePath -> m ()
 compileFile f = do
     decls <- loadFile f
     m <- getMode 
-    case m of
-      Cek b -> do
-        rtm <- handleDeclsCek decls
 
-        _ <- seek rtm [] []
+    case m of 
+      RunVM -> do 
+        bc  <- liftIO $ bcRead f
+        runBC bc
 
-        when b $ do
-          c <- getTransCont
-          kMax <- getKMax
-          _ <- liftIO $ hPutStrLn stderr ("La cantidad de transiciones realizadas en la máquina CEk: " 
-                                          ++ show c
-                                          ++ "\n"
-                                          ++ "El tamaño máximo de la continuación es: "
-                                          ++ show kMax)
-          return ()
+      m' -> do
+        decls <- loadFile f
+        handleDecls m decls
+        s <- get 
+        declsTerm <- glbTerms s
+        case m' of
+          ByteComp -> do
+            bc <- bytecompileModule declsTerm
+            liftIO $ bcWrite bc f
 
-      ByteComp -> do
-        bc <- handleDeclsBC decls
-        bcWrite bc f
-        return ()
+          Cek b -> do 
+            let rtm = lower declsTerm
+            _ <- seek rtm [] []
+            when b $ do  
+              c <- getTransCont
+              kMax <- getKMax
+              _ <- liftIO $ hPutStrLn stderr ("La cantidad de transiciones realizadas en la máquina CEk: " 
+                                              ++ show c
+                                              ++ "\n"
+                                              ++ "El tamaño máximo de la continuación es: "
+                                              ++ show kMax)
+              return ()
 
-
-      _ -> mapM_ handleDecl decls
-
-handleDeclsBC :: MonadFD4 m => [SDecl] -> m Bytecode
-handleDeclsBC decls = do 
-  decls' <- mapM handleDeclBcAux' decls
-  decls'' <- filterM fAux decls'
-  bytecompileModule decls''
-
-  where 
-    fAux :: MonadFD4 m => Decl TTerm -> m Bool
-    fAux (DeclTerm _ _ _ _) = return True
-    fAux _                  = return False
-
-    handleDeclBcAux' :: MonadFD4 m => SDecl -> m (Decl TTerm)
-    handleDeclBcAux' sd = do 
-      td <- elabDecl sd >>= tcDecl
-      addDecl td
-      return td
+          _ -> return ()
 
 
-handleDeclsCek :: MonadFD4 m => [SDecl] -> m RTm
-handleDeclsCek decls = do 
-  decls' <- mapM handleDeclCekAux' decls
-  decls'' <- filterM fAux decls'
-  let rtm = lower decls''
-  return rtm
 
-  where 
-    fAux :: MonadFD4 m => Decl TTerm -> m Bool
-    fAux (DeclTerm _ _ _ _) = return True
-    fAux _                  = return False
+handleDecls :: MonadFD4 m => Mode -> [SDecl] -> m ()
+handleDecls m = mapM_ (\sd -> typecheckDecl sd >>= handleDecl m)
 
-    handleDeclCekAux' :: MonadFD4 m => SDecl -> m (Decl TTerm)
-    handleDeclCekAux' sd = do 
-      td <- elabDecl sd >>= tcDecl
-      addDecl td
-      return td
+typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
+typecheckDecl sd = elabDecl sd >>= tcDecl
 
+handleDecl :: MonadFD4 m => Mode -> Decl TTerm -> m ()
+handleDecl Eval td = do 
+  ed <- evalDecl td
+  addDecl ed
+  return ()
+handleDecl Typecheck td = do
+  addDecl td
+  ppterm <- ppDecl td
+  printFD4 ppterm
+  return ()
+handleDecl (Cek _) td = do 
+  addDecl td
+  return ()
+handleDecl ByteComp td = do 
+  addDecl td
+  return ()
+handleDecl _ _ = return ()
 
 parseIO ::  MonadFD4 m => String -> P a -> String -> m a
 parseIO filename p x = case runP p x filename of
@@ -156,22 +152,3 @@ evalDecl (DeclTerm p x ty e) = do
     e' <- eval e
     return (DeclTerm p x ty e')
 evalDecl dl = return dl
-
-
-handleDecl ::  MonadFD4 m => SDecl -> m ()
-handleDecl d = do
-        m <- getMode
-        case m of
-          Typecheck -> do
-              td <- typecheckDecl d
-              addDecl td
-              ppterm <- ppDecl td
-              printFD4 ppterm
-          Eval -> do
-              td <- typecheckDecl d
-              ed <- evalDecl td
-              addDecl ed
-          _ -> return ()
-      where
-        typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
-        typecheckDecl sd = elabDecl sd >>= tcDecl

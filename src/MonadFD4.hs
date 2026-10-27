@@ -49,8 +49,6 @@ import Control.Monad.State
 import Control.Monad.Except
 import Control.Monad.Reader
 import System.IO
-import Data.Maybe (Maybe(Nothing))
-import Control.Monad (Monad(return))
 
 -- * La clase 'MonadFD4'
 
