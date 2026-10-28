@@ -97,8 +97,8 @@ compileFile f = do
         case m of
           ByteComp -> do
             bc <- bytecompileModule declsTerm 
-            let newFileName = break (== '.') f
-            liftIO $ bcWrite bc (newFileName ++ ".bc")
+            let (fileName, _) = break (== '.') f
+            liftIO $ bcWrite bc (fileName ++ ".bc")
 
           Cek b -> do 
             let rtm = lower declsTerm

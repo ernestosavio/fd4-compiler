@@ -182,7 +182,7 @@ bcc (RNat n)   = return [CONST,n]
 bcc RUnit      = return [UNIT]
 bcc (RLam rtm) = do
   bc <- bcc rtm
-  let longBc = length bc
+  let longBc = length bc + 1
   return ([FUNCTION, longBc] ++ (bc ++ [RETURN]))
 bcc (RApp rtm1 rtm2) = do
   bc1 <- bcc rtm1 
@@ -191,7 +191,7 @@ bcc (RApp rtm1 rtm2) = do
 bcc (RPrint str rtm) = do
   let strBc = string2bc str
   bc <- bcc rtm
-  return ([PRINT] ++ strBc ++ [NULL, PRINTN] ++ bc)
+  return ([PRINT] ++ strBc ++ [NULL] ++ bc ++ [PRINTN])
 bcc (RBinaryOp op rtm1 rtm2) = do 
   bc1 <- bcc rtm1
   bc2 <- bcc rtm2
@@ -200,14 +200,15 @@ bcc (RBinaryOp op rtm1 rtm2) = do
     Sub -> return (bc1 ++ bc2 ++ [SUB])
 bcc (RFix rtm) = do
   bc <- bcc rtm
-  let longBc = length bc
-  return ([FUNCTION, longBc] ++ bc ++ [RETURN, FIX])
+  return (bc ++ [FIX])
+  --let longBc = (length bc) + 1
+  --return ([FUNCTION, longBc] ++ bc ++ [RETURN, FIX])
 bcc (RIfZ rtm1 rtm2 rtm3) = do 
   bc1 <- bcc rtm1
   bc2 <- bcc rtm2
   bc3 <- bcc rtm3
-  let (l1,l2) = (length bc1, length bc2)
-  return (bc1 ++ ([IFZ, l1] ++ (bc2 ++ ([JUMP, l2] ++ bc3))))
+  let (l2,l3) = (length bc2, length bc3)
+  return (bc1 ++ ([IFZ, l2] ++ (bc2 ++ ([JUMP, l3] ++ bc3))))
 bcc (RLet rtm1 rtm2) = do 
   bc1 <- bcc rtm1 
   bc2 <- bcc rtm2
@@ -270,7 +271,7 @@ runBC' (CONST:n:bcs) env stack      =
     newVal = I n
   in 
     runBC' bcs env (newVal:stack) 
-runBC' (ADD:bcs) env (v1:v2:stack)  = 
+runBC' (ADD:bcs) env (v2:v1:stack)  = 
   case (v1,v2) of 
     (I i, I j) -> 
       let
@@ -278,11 +279,11 @@ runBC' (ADD:bcs) env (v1:v2:stack)  =
       in 
         runBC' bcs env (newVal:stack)
     _ -> abort "Error de tipo en runtime!: ADD "
-runBC' (SUB:bcs) env (v1:v2:stack)  = 
+runBC' (SUB:bcs) env (v2:v1:stack)  = 
   case (v1,v2) of 
     (I i, I j) -> 
       let
-        newVal = I (i - j)
+        newVal = I (if (i - j) < 0 then 0 else i-j)
       in 
         runBC' bcs env (newVal:stack)
     _ -> abort "Error de tipo en runtime!: SUB "
@@ -310,8 +311,8 @@ runBC' (RETURN:_) _ (v1:v2:stack)   =
     _ ->  abort "Error de tipo en runtime!: RETURN "
 runBC' (SHIFT:bcs) env (v:stack)    = 
   runBC' bcs (v:env) stack 
-runBC' (DROP:bcs) (v:env) stack     = 
-  runBC' bcs env (v:stack)
+runBC' (DROP:bcs) (_:env) stack     = 
+  runBC' bcs env stack
 runBC' (PAIR:bcs) env (v2:v1:stack) = 
   let 
     newVal = VPair v1 v2
@@ -334,7 +335,7 @@ runBC' (PRINTN:bcs) env (v:stack)   =
   case v of
     I i -> do 
       printnFD4 (show i) 
-      runBC' bcs env stack
+      runBC' bcs env (v:stack)
     _ -> abort "Error de tipo en runtime!: PRINTN "
 runBC' (PRINT:bcs) env stack        = 
   case break (== NULL) bcs of
@@ -343,7 +344,7 @@ runBC' (PRINT:bcs) env stack        =
         str = bc2string strBC
       in 
         do
-          printFD4 str                -- Cómo imprimo sin saltos de línea?
+          printFD4 str                
           runBC' bcs' env stack
     _ -> abort "PRINT sin terminador"
 runBC' (FIX:bcs) env (v:stack)      = 
@@ -369,7 +370,8 @@ runBC' (JUMP:l:bcs) env stack =
     (_,bcs') = splitAt l bcs
   in
     runBC' bcs' env stack
-runBC' _ _ _ = abort "Patrón inválido en runBC'" 
+runBC' bcs _ _ =
+  abort ("Patrón inválido en runBC' " ++ concat (showOps bcs))
 
 -- Cómo defino el IFZ?
 -- Está bien trabajar de esta forma los pattern matching?
