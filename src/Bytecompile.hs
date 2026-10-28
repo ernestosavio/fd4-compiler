@@ -35,6 +35,7 @@ data Val =
          | VPair Val Val
          | Fun Env Bytecode 
          | RA Env Bytecode
+  deriving (Show)
 
 type Env = [Val]
 
@@ -183,7 +184,7 @@ bcc RUnit      = return [UNIT]
 bcc (RLam rtm) = do
   bc <- bcc rtm
   let longBc = length bc + 1
-  return ([FUNCTION, longBc] ++ (bc ++ [RETURN]))
+  return ([FUNCTION, longBc] ++ bc ++ [RETURN])
 bcc (RApp rtm1 rtm2) = do
   bc1 <- bcc rtm1 
   bc2 <- bcc rtm2
@@ -191,7 +192,7 @@ bcc (RApp rtm1 rtm2) = do
 bcc (RPrint str rtm) = do
   let strBc = string2bc str
   bc <- bcc rtm
-  return ([PRINT] ++ strBc ++ [NULL] ++ bc ++ [PRINTN])
+  return (bc ++ [PRINT] ++ strBc ++ [NULL,PRINTN])
 bcc (RBinaryOp op rtm1 rtm2) = do 
   bc1 <- bcc rtm1
   bc2 <- bcc rtm2
@@ -200,23 +201,23 @@ bcc (RBinaryOp op rtm1 rtm2) = do
     Sub -> return (bc1 ++ bc2 ++ [SUB])
 bcc (RFix rtm) = do
   bc <- bcc rtm
-  return (bc ++ [FIX])
-  --let longBc = (length bc) + 1
-  --return ([FUNCTION, longBc] ++ bc ++ [RETURN, FIX])
+  --return (bc ++ [FIX])
+  let longBc = length bc + 1
+  return ([FUNCTION, longBc] ++ bc ++ [RETURN, FIX])
 bcc (RIfZ rtm1 rtm2 rtm3) = do 
   bc1 <- bcc rtm1
   bc2 <- bcc rtm2
   bc3 <- bcc rtm3
   let (l2,l3) = (length bc2, length bc3)
-  return (bc1 ++ ([IFZ, l2] ++ (bc2 ++ ([JUMP, l3] ++ bc3))))
+  return (bc1 ++ [IFZ, l2] ++ bc2 ++ [JUMP, l3] ++ bc3)
 bcc (RLet rtm1 rtm2) = do 
   bc1 <- bcc rtm1 
   bc2 <- bcc rtm2
-  return (bc1 ++ ([SHIFT] ++ (bc2 ++ [DROP]))) 
+  return (bc1 ++ [SHIFT] ++ bc2 ++ [DROP]) 
 bcc (RTuple rtm1 rtm2) = do
   bc1 <- bcc rtm1 
   bc2 <- bcc rtm2
-  return (bc1 ++ (bc2 ++ [PAIR]))
+  return (bc1 ++ bc2 ++ [PAIR])
 bcc (RUnaryOp op rtm) = do
   bc <- bcc rtm
   case op of
@@ -289,7 +290,7 @@ runBC' (SUB:bcs) env (v2:v1:stack)  =
     _ -> abort "Error de tipo en runtime!: SUB "
 runBC' (ACCESS:i:bcs) env stack     = 
   case env !? i of
-    Nothing -> failFD4 "Bruijn index out of environment range"
+    Nothing -> failFD4 ("Bruijn index out of environment range " ++ show env)
     Just v  -> runBC' bcs env (v:stack)
 runBC' (CALL:bcs) env (v1:v2:stack) = 
   case v2 of
@@ -297,7 +298,8 @@ runBC' (CALL:bcs) env (v1:v2:stack) =
       let 
         newVal = RA env bcs
       in
-        runBC' bcs' (v1:env') (newVal:stack)
+        
+        runBC' bcs' (v1 : env') (newVal : stack)
     _ ->  abort "Error de tipo en runtime!: CALL "   
 runBC' (FUNCTION:l:bcs) env stack   = 
   let 
@@ -373,7 +375,14 @@ runBC' (JUMP:l:bcs) env stack =
 runBC' bcs _ _ =
   abort ("Patrón inválido en runBC' " ++ concat (showOps bcs))
 
--- Cómo defino el IFZ?
--- Está bien trabajar de esta forma los pattern matching?
--- Caso del PRINT, cómo imprimo sin salto de línea? Me defino un printnFD4 sin salto de línea? 
--- Está bien definido el Stack?
+{- ERRORES A COMENTAR:
+
+  o Problema en el ADD/SUB: Argumentos al revés y no chequeamos la resta menor a 0.
+  o Problema en el PRINTN: borraba el tope del stack.
+  o Problema en el FUNCTION: No incluiamos el OpCode 'RETURN' en el largo.
+  o Problema en el 'print str t' (función C): Primer error, poníamos el PRINTN antes de 
+  calcular C(t). Después nos dimos cuenta que habíamos hecho mal la estructura, primero 
+  imprimiamos str y luego el resultado. Pero debíamos calcular, imprimir str y luego PRINTN del 
+  resultado de t.
+  o Problema en el IFZ: Calculabamos mal los largos. Usabamos (l1, l2) en vez de (l3,l4).
+-}
