@@ -13,7 +13,7 @@ module Main where
 
 import Control.Monad.Trans
 import Data.Char ( isSpace )
-import Control.Monad (filterM, when, Monad )
+import Control.Monad (filterM, when, Monad, mapM_ )
 import Control.Exception ( catch , IOException )
 import System.IO ( hPrint, stderr, hPutStrLn )
 
@@ -39,8 +39,8 @@ parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag' (Cek True) (long "ceks" <> short 'C' <> help "Imprimir estadísticas de la máquina CEK")
       <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
-      <|> flag ByteComp ByteComp (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina")
-      <|> flag RunVM RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
+      <|> flag' ByteComp (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina")
+      <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       )
    <*> pure False
@@ -83,23 +83,22 @@ loadFile f = do
 
 compileFile ::  MonadFD4 m => FilePath -> m ()
 compileFile f = do
-    decls <- loadFile f
     m <- getMode 
-
     case m of 
       RunVM -> do 
         bc  <- liftIO $ bcRead f
         runBC bc
 
-      m' -> do
+      _ -> do
         decls <- loadFile f
         handleDecls m decls
-        s <- get 
-        declsTerm <- glbTerms s
-        case m' of
+        s <- get
+        let declsTerm = reverse $ glbTerms s
+        case m of
           ByteComp -> do
-            bc <- bytecompileModule declsTerm
-            liftIO $ bcWrite bc f
+            bc <- bytecompileModule declsTerm 
+            let newFileName = break (== '.') f
+            liftIO $ bcWrite bc (newFileName ++ ".bc")
 
           Cek b -> do 
             let rtm = lower declsTerm
@@ -116,8 +115,6 @@ compileFile f = do
 
           _ -> return ()
 
-
-
 handleDecls :: MonadFD4 m => Mode -> [SDecl] -> m ()
 handleDecls m = mapM_ (\sd -> typecheckDecl sd >>= handleDecl m)
 
@@ -128,18 +125,14 @@ handleDecl :: MonadFD4 m => Mode -> Decl TTerm -> m ()
 handleDecl Eval td = do 
   ed <- evalDecl td
   addDecl ed
-  return ()
 handleDecl Typecheck td = do
   addDecl td
   ppterm <- ppDecl td
-  printFD4 ppterm
-  return ()
+  printnFD4 ppterm
 handleDecl (Cek _) td = do 
   addDecl td
-  return ()
 handleDecl ByteComp td = do 
   addDecl td
-  return ()
 handleDecl _ _ = return ()
 
 parseIO ::  MonadFD4 m => String -> P a -> String -> m a

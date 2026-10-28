@@ -3,7 +3,7 @@ module CEK ( seek ) where
 import Common
 import Lang
 import Runtime
-import MonadFD4 ( MonadFD4, printFD4, failFD4, addTransCont, modifyKCont,  )
+import MonadFD4 ( MonadFD4, printnFD4, failFD4, addTransCont, modifyKCont,  )
 import                 Data.List.Extra                ( (!?) )
 
 checkCekNat :: MonadFD4 m => RVal -> m Int
@@ -27,7 +27,7 @@ destroy' :: MonadFD4 m => RVal -> Kont -> m RVal
 destroy' v [] = return v
 destroy' v ((KPrint str) : krest) = do
   i <- checkCekNat v
-  printFD4 (str++show i)
+  printnFD4 (str++show i)
   modifyKCont $ -1
   destroy v krest
 destroy' v ((KBinOp op env rtm) : krest) = do

@@ -38,6 +38,7 @@ data Mode =
   | Cek Bool
   | ByteComp
   | RunVM
+
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode

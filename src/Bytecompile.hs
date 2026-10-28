@@ -203,10 +203,11 @@ bcc (RFix rtm) = do
   let longBc = length bc
   return ([FUNCTION, longBc] ++ bc ++ [RETURN, FIX])
 bcc (RIfZ rtm1 rtm2 rtm3) = do 
-  bc1 <- bcc rtm1  
+  bc1 <- bcc rtm1
   bc2 <- bcc rtm2
   bc3 <- bcc rtm3
-  return ([IFZ] ++ (bc1 ++ (bc2 ++ bc3)))
+  let (l1,l2) = (length bc1, length bc2)
+  return (bc1 ++ ([IFZ, l1] ++ (bc2 ++ ([JUMP, l2] ++ bc3))))
 bcc (RLet rtm1 rtm2) = do 
   bc1 <- bcc rtm1 
   bc2 <- bcc rtm2
@@ -332,7 +333,7 @@ runBC' (UNIT:bcs) env stack         =
 runBC' (PRINTN:bcs) env (v:stack)   = 
   case v of
     I i -> do 
-      printFD4 (show i) 
+      printnFD4 (show i) 
       runBC' bcs env stack
     _ -> abort "Error de tipo en runtime!: PRINTN "
 runBC' (PRINT:bcs) env stack        = 
@@ -354,9 +355,23 @@ runBC' (FIX:bcs) env (v:stack)      =
       in
         runBC' bcs env (newVal:stack)
     _ -> abort "Error de tipo en runtime!: FIX "
-runBC' _ _ _ = undefined
+runBC' (IFZ:l:bcs) env (n:stack) =
+  case n of
+    I 0 -> runBC' bcs env stack 
+    I _ -> 
+      let 
+        (_, bcs') = splitAt (l+2) bcs
+      in
+        runBC' bcs' env stack
+    _ -> abort "Error de tipo en runtime!: IFZ"
+runBC' (JUMP:l:bcs) env stack =
+  let 
+    (_,bcs') = splitAt l bcs
+  in
+    runBC' bcs' env stack
+runBC' _ _ _ = abort "Patrón inválido en runBC'" 
 
 -- Cómo defino el IFZ?
 -- Está bien trabajar de esta forma los pattern matching?
--- Caso del PRINT, cómo imprimo sin salto de línea? Me defino un printFD4 sin salto de línea? 
+-- Caso del PRINT, cómo imprimo sin salto de línea? Me defino un printnFD4 sin salto de línea? 
 -- Está bien definido el Stack?
