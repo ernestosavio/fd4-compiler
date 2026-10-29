@@ -207,7 +207,15 @@ void run(code init_c)
 		switch(*c++) {
 		case ACCESS: {
 			/* implementame */
-			abort();
+			/* te implemento */
+      env newE = e;
+      for (uint32_t i = *c++; newE != NULL && 0 < i; i--, newE = newE->next);
+
+      if (!newE) quit("Bruijn index out of environment range");
+
+      *s++ = newE->v;
+
+			break;
 		}
 
 		case CONST: {
@@ -329,13 +337,55 @@ void run(code init_c)
 			break;
 		}
 
-		case JUMP:   /* Salto desde despues del operando, en palabras. */
-		case IFZ:    /* Desapilar condicion; saltar si no es cero. */
-		case UNIT:   /* Apilar un value inicializado en cero. */
-		case PAIR:   /* Desapilar snd y fst; reservar struct pair. */
-		case FST:    /* Reemplazar el par por su primera componente. */
+		case JUMP: {   /* Salto desde despues del operando, en palabras. */
+      uint32_t len2 = *c++;
+      c = c + len2;
+
+      break;
+    }
+		case IFZ: {    /* Desapilar condicion; saltar si no es cero. */
+      uint32_t cond = (*--s).i;
+      
+      if (!cond) {
+        // Salto el opCode (largo rama1) y ejecuto la primer rama.
+        c++;
+      }
+      else {
+        uint32_t len1 = *c++;
+        // Saltamos el opCode del JUMP y el largo de la segunda rama
+        c = c + len1 + 2;
+      }
+
+      break;
+    }
+		case UNIT: {   /* Apilar un value inicializado en cero. */
+      (*s++).i = 0;
+
+      break;
+    }
+		case PAIR: {   /* Desapilar snd y fst; reservar struct pair. */
+      value v2 = *--s;
+      value v1 = *--s;
+      
+      struct pair *pair = GC_malloc(sizeof (struct pair));
+      pair->fst = v1;
+      pair->snd = v2;
+
+      (*s++).pair = pair;
+      
+      break;
+    }
+		case FST: {    /* Reemplazar el par por su primera componente. */
+      value pair = *--s;
+      *s++ = (pair.pair)->fst;
+
+      break;
+    }
 		case SND: {  /* Reemplazar el par por su segunda componente. */
-			quit("Instruccion pendiente del TP5: %u", c[-1]);
+      value pair = *--s;
+      *s++ = (pair.pair)->snd;
+
+      break;
 		}
 
 		case STOP: {
@@ -344,13 +394,30 @@ void run(code init_c)
 
 		case SHIFT: {
 			/* implementame */
-			abort();
+			/* te implemento */
+
+      value v = *--s;
+      e = env_push(e, v);
+
+			break;
 		}
 
 		case DROP: {
 			/* implementame */
-			abort();
-		}
+			/* te implemento */
+
+      if (!e) quit("DROP: NULL enviroment");
+
+      // PREGUNTAR
+      // env eAux = e;
+
+      e = e->next;
+
+      // PREGUNTAR
+			//memset(eAux, 0, sizeof *eAux);
+
+			break;
+	  }
 
 		case PRINTN: {
 			uint32_t i = s[-1].i;
