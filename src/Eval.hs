@@ -14,7 +14,7 @@ module Eval where
 import Common ( abort )
 import Lang
 import Subst ( subst2, subst )
-import MonadFD4 ( MonadFD4, lookupTermDecl, failFD4, printFD4 )
+import MonadFD4 ( MonadFD4, lookupTermDecl, failFD4, printnFD4 )
 import PPrint ( ppName, pp )
 
 -- | Semántica de operadores binarios
@@ -49,7 +49,7 @@ eval (App _p l r) = do
 eval (Print _p str t) = do
         te <- eval t
         case te of
-          Const _ (CNat n) -> do printFD4 (str++show n)
+          Const _ (CNat n) -> do printnFD4 (str++show n)
                                  return te
           _                -> do pt <- pp te 
                                  abort $ "Error de tipo en runtime! : Print " ++ pt

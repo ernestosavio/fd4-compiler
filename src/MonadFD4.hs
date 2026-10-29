@@ -22,6 +22,7 @@ module MonadFD4 (
   lookupTermDecl,
   lookupTy,
   lookupTySyn,
+  printnFD4,
   printFD4,
   getMode,
   getOpt,
@@ -51,6 +52,7 @@ import Control.Monad.Reader
 import System.IO
 import Data.Maybe (Maybe(Nothing))
 import Control.Monad (Monad(return))
+
 
 -- * La clase 'MonadFD4'
 
@@ -107,8 +109,11 @@ getOpt = asks opt
 getMode :: MonadFD4 m => m Mode
 getMode = asks modo
 
+printnFD4 :: MonadFD4 m => String -> m ()
+printnFD4 = liftIO . putStrLn
+
 printFD4 :: MonadFD4 m => String -> m ()
-printFD4 = liftIO . putStrLn
+printFD4 = liftIO . putStr
 
 -- Añadimos una declaración al entorno.
 addDecl :: MonadFD4 m => Decl TTerm -> m ()
