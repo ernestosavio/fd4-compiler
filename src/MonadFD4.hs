@@ -45,6 +45,7 @@ module MonadFD4 (
 import Common
 import Lang
 import Global
+import qualified       Data.Map.Strict          as M
 import Errors ( Error(..) )
 import Control.Monad.State
 import Control.Monad.Except
@@ -129,8 +130,17 @@ addDecl d@(DeclType _ _ _)   = addSynDecl d
       -- Añadimos una declaración de un sinónimo al entorno. Llamarla con una declaración
       -- de un término no tiene efecto
       addSynDecl :: MonadFD4 m => Decl TTerm -> m ()
-      addSynDecl d@(DeclType _ _ _) = modify (\s -> s { glbTypes = d : glbTypes s })
+      addSynDecl (DeclType _ name ty) = 
+        let
+          ty' = baseType ty
+        in
+          modify (\s -> s { glbTypes = M.insert name ty' (glbTypes s) })
       addSynDecl _                  = return ()
+      baseType :: Type -> Type
+      baseType (FunTy t1 t2) = FunTy (baseType t1) (baseType t2)
+      baseType (TupleTy t1 t2) = TupleTy (baseType t1) (baseType t2)
+      baseType (SynTy _ t) = baseType t
+      baseType ty = ty
 
 -- lookup de un término global
 lookupTermDecl :: MonadFD4 m => Name -> m (Maybe TTerm)
@@ -153,7 +163,7 @@ lookupTy nm = do
 lookupTySyn :: MonadFD4 m => Name -> m (Maybe Type)
 lookupTySyn nm = do
       s <- get
-      return $ lookup nm (synEnv s)
+      return $ M.lookup nm (synEnv s)
 
 failPosFD4 :: MonadFD4 m => Pos -> String -> m a
 failPosFD4 p s = throwError (ErrPos p s)
