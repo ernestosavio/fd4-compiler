@@ -22,6 +22,8 @@ data GlEnv = GlEnv {glbTerms :: [Decl TTerm],
                     glbCont :: Int,
                     glbKMax :: Int,
                     glbKCont :: Int,
+                    glbStackMax :: Int,
+                    glbStackCont :: Int,
                     glbTransCont :: Int}
 
 -- ^ Entorno de tipado de declaraciones globales
@@ -39,7 +41,7 @@ data Mode =
     Typecheck
   | Eval
   | Cek Bool
-  | ByteComp
+  | ByteComp Bool
   | RunVM
 
 data Conf = Conf {
@@ -49,4 +51,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv  [] M.empty 0 0 0 0
+initialEnv = GlEnv  [] M.empty 0 0 0 0 0 0

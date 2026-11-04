@@ -39,7 +39,10 @@ parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag' (Cek True) (long "ceks" <> short 'C' <> help "Imprimir estadísticas de la máquina CEK")
       <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
-      <|> flag' ByteComp (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina")
+      -- <|> flag' (ByteComp True) (long "bytecompileTC" <> short 'M' <> help "Compilar a la Macchina con tailcall")
+      -- <|> flag' (ByteComp False) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
+      <|> flag (ByteComp False) (ByteComp True) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
+      -- <|> flag (ByteComp True) (ByteComp False) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       )
@@ -88,6 +91,10 @@ compileFile f = do
       RunVM -> do 
         bc  <- liftIO $ bcRead f
         runBC bc
+        stackMax <- getStackMax
+        _ <- liftIO $ hPutStrLn stderr ("El tamaño máximo de la pila fue: "
+                                        ++ show stackMax)
+        return ()
 
       _ -> do
         decls <- loadFile f
@@ -95,8 +102,10 @@ compileFile f = do
         s <- get
         let declsTerm = reverse $ glbTerms s
         case m of
-          ByteComp -> do
-            bc <- bytecompileModule declsTerm 
+          ByteComp tc -> do
+            liftIO $ hPutStrLn stderr ("BANDERA: "
+                                        ++ show tc)
+            bc <- bytecompileModule tc declsTerm 
             let (fileName, _) = break (== '.') f
             liftIO $ bcWrite bc (fileName ++ ".bc")
 
@@ -131,7 +140,7 @@ handleDecl Typecheck td = do
   printnFD4 ppterm
 handleDecl (Cek _) td = do 
   addDecl td
-handleDecl ByteComp td = do 
+handleDecl (ByteComp _) td = do 
   addDecl td
 handleDecl _ _ = return ()
 

@@ -37,6 +37,9 @@ module MonadFD4 (
   modifyKCont,
   getKMax,
   getKCont,
+  modifyStackCont,
+  getStackMax,
+  getStackCont,
   MonadFD4,
   module Control.Monad.Except,
   module Control.Monad.State)
@@ -88,6 +91,21 @@ addTransCont = modify (\s -> (s { glbTransCont = 1 + glbTransCont s }))
 
 getTransCont :: MonadFD4 m => m Int
 getTransCont = gets glbTransCont
+
+modifyStackCont :: MonadFD4 m => Int -> m ()
+modifyStackCont n = do
+  cont <- getStackCont
+  let newStackCont = cont + n
+  m <- getStackMax
+  if newStackCont > m 
+    then modify (\s -> (s { glbStackMax = newStackCont, glbStackCont = newStackCont }))
+    else modify (\s -> (s { glbStackCont = newStackCont }))
+
+getStackCont :: MonadFD4 m => m Int
+getStackCont = gets glbStackCont
+
+getStackMax:: MonadFD4 m => m Int
+getStackMax = gets glbStackMax
 
 modifyKCont :: MonadFD4 m => Int -> m ()
 modifyKCont n = do
