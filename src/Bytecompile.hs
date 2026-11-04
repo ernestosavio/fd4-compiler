@@ -292,7 +292,7 @@ tailcall (RIfZ rtm1 rtm2 rtm3) = do
   bc1 <- bccTC rtm1
   bc2 <- tailcall rtm2
   bc3 <- tailcall rtm3
-  let l2 = length bc2
+  let l2 = length bc2 - 2 -- CAMBIAR
   return (bc1 ++ [IFZ, l2] ++ bc2 ++ bc3)
 tailcall t = do
   bc <- bccTC t
@@ -454,7 +454,7 @@ runBC' (TAILCALL:_) _ (v2:v1:stack) = do
   modifyStackCont (-2)
   case v1 of
     Fun env' bcs' -> runBC' bcs' (v2 : env') stack
-    _ -> abort "Error de tipo en runtime!: IFZ"
+    _ -> abort "Error de tipo en runtime!: TAILCALL"
 runBC' bcs _ _ =
   abort ("Patrón inválido en runBC' " ++ concat (showOps bcs))
 
