@@ -216,7 +216,7 @@ bccWTC (RIfZ rtm1 rtm2 rtm3) = do
   bc2 <- bccWTC rtm2
   bc3 <- bccWTC rtm3
   let (l2,l3) = (length bc2, length bc3)
-  return (bc1 ++ [IFZ, l2] ++ bc2 ++ [JUMP, l3] ++ bc3)
+  return (bc1 ++ [IFZ, l2+2] ++ bc2 ++ [JUMP, l3] ++ bc3)
 bccWTC (RLet rtm1 rtm2) = do 
   bc1 <- bccWTC rtm1 
   bc2 <- bccWTC rtm2
@@ -264,7 +264,7 @@ bccTC (RIfZ rtm1 rtm2 rtm3) = do
   bc2 <- bccTC rtm2
   bc3 <- bccTC rtm3
   let (l2,l3) = (length bc2, length bc3)
-  return (bc1 ++ [IFZ, l2] ++ bc2 ++ [JUMP, l3] ++ bc3)
+  return (bc1 ++ [IFZ, l2+2] ++ bc2 ++ [JUMP, l3] ++ bc3)
 bccTC (RLet rtm1 rtm2) = do 
   bc1 <- bccTC rtm1 
   bc2 <- bccTC rtm2
@@ -292,7 +292,7 @@ tailcall (RIfZ rtm1 rtm2 rtm3) = do
   bc1 <- bccTC rtm1
   bc2 <- tailcall rtm2
   bc3 <- tailcall rtm3
-  let l2 = length bc2 - 2 -- CAMBIAR
+  let l2 = length bc2
   return (bc1 ++ [IFZ, l2] ++ bc2 ++ bc3)
 tailcall t = do
   bc <- bccTC t
@@ -441,7 +441,7 @@ runBC' (IFZ:l:bcs) env (n:stack) = do
     I 0 -> runBC' bcs env stack 
     I _ -> 
       let 
-        (_, bcs') = splitAt (l+2) bcs
+        (_, bcs') = splitAt l bcs
       in
         runBC' bcs' env stack
     _ -> abort "Error de tipo en runtime!: IFZ"
@@ -468,4 +468,8 @@ runBC' bcs _ _ =
   imprimiamos str y luego el resultado. Pero debíamos calcular, imprimir str y luego PRINTN del 
   resultado de t.
   o Problema en el IFZ: Calculabamos mal los largos. Usabamos (l1, l2) en vez de (l3,l4).
+  o Problema en el IFZ: Cambiamos los largos. Antes teníamos un +2 en el splitAt dentro de runVM 
+  en el IFZ, ahora lo agregamos dentro bccWTC así mantemos la misma definición de runVM. El largo de
+  la primer rama dentro del caso bccTC se mantiene igual (antes restabamos -2 para que sea consistente,
+  ya que no está más el JUMP;l3).
 -}

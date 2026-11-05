@@ -44,6 +44,7 @@ enum {
 	FST      = 18,
 	SND      = 19,
 	UNIT     = 20,
+	TAILCALL = 21,
 };
 
 #define quit(...)							\
@@ -353,7 +354,7 @@ void run(code init_c)
       else {
         uint32_t len1 = *c++;
         // Saltamos el opCode del JUMP y el largo de la segunda rama
-        c = c + len1 + 2;
+        c = c + len1;
       }
 
       break;
@@ -430,6 +431,20 @@ void run(code init_c)
 			while ((wc = *c++))
 				putwchar(wc);
 
+			break;
+		}
+
+		case TAILCALL: {
+			// Tomamos los dos primeros elementos del stack
+			value v = *--s;
+			value clo = *--s;
+
+			// Cambiamos el entorno con ef y pusheamos v
+			e = env_push(clo.clo.clo_env, v);
+
+			// Cambiamos la continuación
+			c = clo.clo.clo_body;
+			
 			break;
 		}
 
