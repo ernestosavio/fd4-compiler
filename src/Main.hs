@@ -39,10 +39,7 @@ parseMode = (,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag' (Cek True) (long "ceks" <> short 'C' <> help "Imprimir estadísticas de la máquina CEK")
       <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
-      -- <|> flag' (ByteComp True) (long "bytecompileTC" <> short 'M' <> help "Compilar a la Macchina con tailcall")
-      -- <|> flag' (ByteComp False) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
       <|> flag (ByteComp False) (ByteComp True) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
-      -- <|> flag (ByteComp True) (ByteComp False) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       )
@@ -103,7 +100,7 @@ compileFile f = do
         let declsTerm = reverse $ glbTerms s
         case m of
           ByteComp tc -> do
-            liftIO $ hPutStrLn stderr ("BANDERA: "
+            liftIO $ hPutStrLn stderr ("Optimización: "
                                         ++ show tc)
             bc <- bytecompileModule tc declsTerm 
             let (fileName, _) = break (== '.') f
