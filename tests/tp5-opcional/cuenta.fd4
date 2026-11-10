@@ -1,0 +1,7 @@
+# Funcion que nos permite testear la optimizacion para la recursion de cola
+
+let rec cuenta (n : Nat) : Nat =
+  ifz n then 0
+        else let m : Nat = n - 1 in cuenta m
+
+let a = print "a = " (cuenta 100000)
