@@ -84,7 +84,8 @@ entero, por ejemplo:
  mismo bytecode compilado en distintas implementaciones de la máquina.
 -}
 pattern NULL :: Opcode
-pattern NULL     = 0
+-- pattern NULL     = 0
+pattern NULL     = 268435456
 
 pattern RETURN :: Opcode
 pattern RETURN   = 1
