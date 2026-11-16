@@ -123,6 +123,7 @@ emit (IrUnpack IrValue t) = emit t
 emit (IrUnpack ty t) = do
   (ss, v) <- emit t
   bind ty ss (unpack ty v)
+emit _ = undefined
 
 projection :: String -> Ir -> Gen ([String], String)
 projection component t = do
