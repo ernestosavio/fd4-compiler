@@ -12,6 +12,7 @@ import IR
 import Subst
 
 import Common (abort)
+import                 Data.List.Extra                ( nubSort )
 
 import Control.Monad.State
 import Control.Monad.Writer
@@ -50,6 +51,25 @@ addDecl decl = do
 type2irTy :: Type -> IrTy
 type2irTy _ = undefined
 
+-- | Obtiene los nombres de variables (abiertas o globales) de un término.
+captureLocalVar :: Tm info Var -> Name -> Name -> [Ir]
+captureLocalVar tm argVarName funName = map (\n -> IrVar n) (nubSort $ go tm []) where
+  go (V _ (Free   v)          ) xs = if ((v == argVarName) || (v == funName))
+                                       then xs
+                                       else v : xs
+  go (V _ (Global v)          ) xs = xs
+  go (V _ _                   ) xs = xs
+  go (Lam _ _ _ (Sc1 t)       ) xs = xs
+  go (App   _ l r             ) xs = go l $ go r xs
+  go (Print _ _ t             ) xs = go t xs
+  go (BinaryOp _ _ t u        ) xs = go t $ go u xs
+  go (Fix _ _ _ _ _ (Sc2 t)   ) xs = go t xs
+  go (IfZ _ c t e             ) xs = go c $ go t $ go e xs
+  go (Const _ _               ) xs = xs
+  go (Let _ _ _ e (Sc1 t)     ) xs = go e (go t xs)
+  go (Tuple _ t1 t2           ) xs = go t1 $ go t2 xs
+  go (UnaryOp _ _ t           ) xs = go t xs
+
 closureConvert :: MonadCC m => TTerm -> m Ir
 closureConvert (V (p, ty) (Global name)) = 
   case ty of
@@ -76,40 +96,42 @@ closureConvert (Tuple i tm1 tm2) = do
   let tyTm2 = getTy tm2
   ccTm1 <- closureConvert tm1
   ccTm2 <- closureConvert tm2
-  let uniformTm1 = IrPack tyTm1 ccTm1
-  let uniformTm2 = IrPack tyTm2 ccTm2
+  let uniformTm1 = IrPack (type2irTy tyTm1) ccTm1
+  let uniformTm2 = IrPack (type2irTy tyTm2) ccTm2
   return $ IrPair uniformTm1 uniformTm2
 closureConvert (UnaryOp (_, ty) op tm) = do
   ccTm <- closureConvert tm
   case op of
-    Fst -> IrFst ccTm
-    Snd -> IrSnd ccTm
-    _                -> abort "closureConvert: Type error"
+    Fst -> return $ IrFst ccTm
+    Snd -> return $ IrSnd ccTm
 closureConvert (IfZ (_, ty) tm1 tm2 tm3) = do
   ccTm1 <- closureConvert tm1
   ccTm2 <- closureConvert tm2
   ccTm3 <- closureConvert tm3
   return $ IrIfZ ccTm1 ccTm2 ccTm3 (type2irTy ty)
-  
-
-
-
-closureConvert (Lam i name ty tm) = do
-{-
-  openTm <- open newVarName tm
-  tmCC <- cc openTm
-  freeVars <- freeVarsNOglobalNOrecursivoNOArg(buscar hasta un lambda) tmCC
-  clos <- MkClosure newNameFun freeVars
-
-  tmCCTy <- obtenerTyopo tmCC
-  
-  hoisting(addDecl) $ 
-    IrFun newFunName IrValue [(self + newVarName, IrClo), (newVarName, IrValue)] 
-    (IrPack tmCCTy tmCC)
-
+closureConvert (Lam i name xTy tm) = do
+  -- Generamos nombres frescos
+  closName <- freshLocalName   
+  localVarName <- freshLocalName   
+  -- Armamos la clausura
+  let openTm = open localVarName tm
+  let captureVars = captureLocalVar openTm localVarName name
+  let clos = MkClosure closName captureVars
+  -- Armamos el código para hacerle hoisting
+  ccTm <- closureConvert openTm
+  let packedBody = case getTy openTm of
+                   VarTy _ -> ccTm
+                   ty -> IrPack (type2irTy ty) ccTm
+  let args = [(closName, IrClo), (localVarName, IrValue)]
+  let code = IrFun closName IrValue args packedBody
+  addDecl code
   return clos
--}
-
+closureConvert (Let i name headTy headTm bodyTm) = do
+  localVarName <- freshLocalName   
+  let openBodyTm = open localVarName bodyTm
+  ccHeadTm <- closureConvert headTm
+  ccBodyTm <- closureConvert openBodyTm
+  return $ IrLet localVarName (type2irTy headTy) ccHeadTm ccBodyTm 
 closureConvert (App i tm1 tm2) = undefined
 {-
 
@@ -129,10 +151,19 @@ closureConvert (App i tm1 tm2) = undefined
 
 closureConvert (Fix i fName fTy xName xTy tm) = undefined
 
-closureConvert (Let i name headTy headTm bodyTm) = undefined
+
 
 
 closureConvert _ = undefined
 
 runCC :: Module -> IrDecls
-runCC _ = error "runCC: implementar conversión de clausuras y hoisting"
+runCC decls = runStateT (runWriterT []) (CCEnv { freshVarCont = 0 })
+  where
+  runCC' :: MonadCC m => Module -> m [IrDecl]
+  runCC' [] = return []
+  runCC' ((DeclTerm pos name (Forall _ ty) body) : decls) = do
+    ccBody <- closureConvert body
+    let irDecl = IrVal name (type2irTy ty) ccBody
+    irDecls <- runCC' decls
+    return $ irDecl : irDecls
+  runCC' _ = abort "Error al handlear una declaracion runCC"
