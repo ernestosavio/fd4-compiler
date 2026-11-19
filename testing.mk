@@ -31,7 +31,7 @@ BACKENDS += bc_h       # bytecode + VM en Haskell  (--runVM)
 BACKENDS += bc         # bytecode + VM en C (macc) (--bytecompile)
 # BACKENDS += eval_opt   # eval con optimizaciones   (--eval --optimize)
 # BACKENDS += opt        # salida optimizada contra .opt_out
-# BACKENDS += cc         # backend C (requiere gcc y libgc)
+BACKENDS += cc         # backend C (requiere gcc y libgc)
 
 GOOD := $(shell find $(patsubst %,%/good,$(TESTDIRS)) -name '*.fd4' -type f 2>/dev/null | sort)
 FAIL := $(shell find $(patsubst %,%/fail,$(TESTDIRS)) -name '*.fd4' -type f 2>/dev/null | sort)

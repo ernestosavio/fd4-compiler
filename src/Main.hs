@@ -32,6 +32,8 @@ import TypeChecker ( tcDecl )
 import CEK ( seek )
 import Runtime ( lower, RTm )
 import Bytecompile ( Bytecode, bytecompileModule, bcWrite, bcRead, runBC,  )
+import C ( ir2C )
+import ClosureConvert ( runCC )
 
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
@@ -41,7 +43,7 @@ parseMode = (,) <$>
       <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
       <|> flag (ByteComp False) (ByteComp True) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
-      <|> flag' CC (long "runCC" <> short 'c' <> help "Utilizar maquina CEK")
+      <|> flag' CC (long "cc" <> short 'P' <> help "Compilando a C")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       )
    <*> pure False
@@ -100,6 +102,12 @@ compileFile f = do
         s <- get
         let declsTerm = reverse $ glbTerms s
         case m of
+          CC -> do
+            let irDecls = runCC declsTerm
+                cModule = ir2C irDecls
+                (fileName, _) = break (== '.') f
+            liftIO $ writeFile (fileName ++ ".c") cModule
+
           ByteComp tc -> do
             liftIO $ hPutStrLn stderr ("Optimización: "
                                         ++ show tc)
