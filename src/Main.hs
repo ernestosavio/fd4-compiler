@@ -41,6 +41,7 @@ parseMode = (,) <$>
       <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
       <|> flag (ByteComp False) (ByteComp True) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
+      <|> flag' CC (long "runCC" <> short 'c' <> help "Utilizar maquina CEK")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       )
    <*> pure False

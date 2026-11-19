@@ -17,7 +17,7 @@ import                 Data.List.Extra                ( nubSort )
 import Control.Monad.State
 import Control.Monad.Writer
 
-data CCEnv = CCEnv { freshVarCont :: Int }
+newtype CCEnv = CCEnv { freshVarCont :: Int }
 
 class (MonadState CCEnv m, MonadWriter [IrDecl] m) => MonadCC m where
 
@@ -151,19 +151,27 @@ closureConvert (App i tm1 tm2) = undefined
 
 closureConvert (Fix i fName fTy xName xTy tm) = undefined
 
-
-
-
 closureConvert _ = undefined
 
+-- Implementamos un tipo para la mónada
+type CC = StateT CCEnv (Writer [IrDecl])
+
+instance MonadCC CC
+
 runCC :: Module -> IrDecls
-runCC decls = runStateT (runWriterT []) (CCEnv { freshVarCont = 0 })
-  where
-  runCC' :: MonadCC m => Module -> m [IrDecl]
-  runCC' [] = return []
-  runCC' ((DeclTerm pos name (Forall _ ty) body) : decls) = do
-    ccBody <- closureConvert body
-    let irDecl = IrVal name (type2irTy ty) ccBody
-    irDecls <- runCC' decls
-    return $ irDecl : irDecls
-  runCC' _ = abort "Error al handlear una declaracion runCC"
+runCC decls = 
+  let 
+    result = runWriter $ runStateT (runCC' decls) (CCEnv 0)
+    hoistFun = fst $ fst result
+    globalFun = snd result 
+  in
+    IrDecls $ hoistFun ++ globalFun
+
+runCC' :: Module -> CC [IrDecl]
+runCC' [] = return []
+runCC' ((DeclTerm _ name (Forall _ ty) body) : decls) = do
+  ccBody <- closureConvert body
+  let irDecl = IrVal name (type2irTy ty) ccBody
+  irDecls <- runCC' decls
+  return $ irDecl : irDecls
+runCC' _ = abort "Error al handlear una declaracion runCC"
