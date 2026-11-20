@@ -47,16 +47,16 @@ bind ty statements expression = do
   x <- fresh
   return (statements ++ [ty2C ty ++ " " ++ x ++ " = " ++ expression ++ ";"], x)
 
-field :: IrTy -> String
-field IrInt = "nat"
-field IrClo = "closure"
-field IrPairTy = "pair"
-field IrUnitTy = "unit"
-field _ = error "IR: no se puede empaquetar un puntero a código"
+field :: Char -> IrTy -> String
+field c IrInt = "nat"
+field c IrClo = "closure"
+field c IrPairTy = "pair"
+field c IrUnitTy = "unit"
+field c _ = error ("IR: no se puede empaquetar un puntero a código (" ++ show c ++ ")")
 
 unpack :: IrTy -> String -> String
 unpack IrValue x = x
-unpack ty x = "(" ++ x ++ ")." ++ field ty
+unpack ty x = "(" ++ x ++ ")." ++ field 'u' ty
 
 indent :: [String] -> [String]
 indent = map ("    " ++)
@@ -118,7 +118,7 @@ emit (IrSnd t) = projection "snd" t
 emit (IrPack IrValue t) = emit t
 emit (IrPack ty t) = do
   (ss, v) <- emit t
-  bind IrValue ss ("(fd4_value){." ++ field ty ++ " = " ++ v ++ "}")
+  bind IrValue ss ("(fd4_value){." ++ field 'p' ty ++ " = " ++ v ++ "}")
 emit (IrUnpack IrValue t) = emit t
 emit (IrUnpack ty t) = do
   (ss, v) <- emit t

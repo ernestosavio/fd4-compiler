@@ -16,6 +16,7 @@ import                 Data.List.Extra                ( nubSort )
 
 import Control.Monad.State
 import Control.Monad.Writer
+import Control.Monad.RWS (MonadReader(local))
 
 newtype CCEnv = CCEnv { freshVarCont :: Int }
 
@@ -49,12 +50,18 @@ addDecl decl = do
  tell [decl]
 
 type2irTy :: Type -> IrTy
-type2irTy _ = undefined
+type2irTy NatTy = IrInt
+type2irTy UnitTy = IrUnitTy
+type2irTy (TupleTy _ _) = IrPairTy
+type2irTy (VarTy _) = IrValue
+type2irTy (SynTy _ ty) = type2irTy ty
+type2irTy (FunTy _ _) = IrFunTy
+
 
 -- | Obtiene los nombres de variables (abiertas o globales) de un término.
 captureLocalVar :: Tm info Var -> Name -> Name -> [Ir]
 captureLocalVar tm argVarName funName = map (\n -> IrVar n) (nubSort $ go tm []) where
-  go (V _ (Free   v)          ) xs = if ((v == argVarName) || (v == funName))
+  go (V _ (Free   v)          ) xs = if (v == argVarName || (v == funName))
                                        then xs
                                        else v : xs
   go (V _ (Global v)          ) xs = xs
@@ -71,26 +78,33 @@ captureLocalVar tm argVarName funName = map (\n -> IrVar n) (nubSort $ go tm [])
   go (UnaryOp _ _ t           ) xs = go t xs
 
 closureConvert :: MonadCC m => TTerm -> m Ir
-closureConvert (V (p, ty) (Global name)) = 
-  case ty of
-    VarTy _ -> return $ IrGlobal name
-    _ -> return $ IrUnpack (type2irTy ty) (IrGlobal name)
-closureConvert (V (p, ty) (Free name)) = 
+closureConvert (V (_, ty) (Global name)) =
+  return $ IrGlobal name
+  --case ty of
+  --  VarTy _ -> return $ IrGlobal name
+  --  _       -> return $ IrUnpack (type2irTy ty) (IrGlobal name)          
+
+closureConvert (V (_, ty) (Free name)) = 
   case ty of
     VarTy _ -> return $ IrVar name
-    _ -> return $ IrUnpack (type2irTy ty) (IrVar name)
+    _       -> return $ IrUnpack (type2irTy ty) (IrVar name)
+
 closureConvert (V _ (Bound _)) =
   abort "Error" -- Si está Bound lanzamos error.
                 -- Siempre abrimos los terminos al convertirlos
+
 closureConvert (Const _ const) = 
   return $ IrConst const
+
 closureConvert (Print i str tm) = do
   ccTm <- closureConvert tm
   return $ IrPrint str ccTm
+
 closureConvert (BinaryOp i op tm1 tm2) = do
   ccTm1 <- closureConvert tm1
   ccTm2 <- closureConvert tm2
   return $ IrBinaryOp op ccTm1 ccTm2
+
 closureConvert (Tuple i tm1 tm2) = do
   let tyTm1 = getTy tm1
   let tyTm2 = getTy tm2
@@ -99,16 +113,19 @@ closureConvert (Tuple i tm1 tm2) = do
   let uniformTm1 = IrPack (type2irTy tyTm1) ccTm1
   let uniformTm2 = IrPack (type2irTy tyTm2) ccTm2
   return $ IrPair uniformTm1 uniformTm2
+
 closureConvert (UnaryOp (_, ty) op tm) = do
   ccTm <- closureConvert tm
   case op of
     Fst -> return $ IrFst ccTm
     Snd -> return $ IrSnd ccTm
+
 closureConvert (IfZ (_, ty) tm1 tm2 tm3) = do
   ccTm1 <- closureConvert tm1
   ccTm2 <- closureConvert tm2
   ccTm3 <- closureConvert tm3
   return $ IrIfZ ccTm1 ccTm2 ccTm3 (type2irTy ty)
+
 closureConvert (Lam i name xTy tm) = do
   -- Generamos nombres frescos
   closName <- freshLocalName   
@@ -126,13 +143,27 @@ closureConvert (Lam i name xTy tm) = do
   let code = IrFun closName IrValue args packedBody
   addDecl code
   return clos
+
 closureConvert (Let i name headTy headTm bodyTm) = do
   localVarName <- freshLocalName   
   let openBodyTm = open localVarName bodyTm
   ccHeadTm <- closureConvert headTm
   ccBodyTm <- closureConvert openBodyTm
-  return $ IrLet localVarName (type2irTy headTy) ccHeadTm ccBodyTm 
-closureConvert (App i tm1 tm2) = undefined
+  return $ IrLet localVarName IrValue (IrPack (type2irTy headTy) ccHeadTm) ccBodyTm 
+closureConvert (App (_, ty) tm1 tm2) = do
+  bodyCC <- closureConvert tm1
+  arg <- closureConvert tm2
+  localVarName <- freshLocalName
+  let retIrType = case ty of
+                    VarTy _ -> IrValue
+                    _       -> type2irTy ty
+      var       = case getTy tm2 of
+                    VarTy _ -> arg
+                    _       -> IrPack (type2irTy ty) arg
+      irArg = IrCall (IrAccess (IrVar localVarName) IrFunTy 0) [IrVar localVarName, var] retIrType
+      ir = IrLet localVarName IrClo bodyCC irArg
+
+  return ir
 {-
 
   val <- cc tm2
@@ -149,8 +180,7 @@ closureConvert (App i tm1 tm2) = undefined
 
 
 
-closureConvert (Fix i fName fTy xName xTy tm) = undefined
-
+--closureConvert (Fix i fName fTy xName xTy tm) = undefined
 closureConvert _ = undefined
 
 -- Implementamos un tipo para la mónada

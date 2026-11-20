@@ -42,8 +42,8 @@ parseMode = (,) <$>
       <|> flag' (Cek True) (long "ceks" <> short 'C' <> help "Imprimir estadísticas de la máquina CEK")
       <|> flag' (Cek False) (long "cek" <> short 'c' <> help "Utilizar maquina CEK")
       <|> flag (ByteComp False) (ByteComp True) (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina sin tailcall")
-      <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
       <|> flag' CC (long "cc" <> short 'P' <> help "Compilando a C")
+      <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       )
    <*> pure False
@@ -147,6 +147,8 @@ handleDecl Typecheck td = do
 handleDecl (Cek _) td = do 
   addDecl td
 handleDecl (ByteComp _) td = do 
+  addDecl td
+handleDecl CC td = do
   addDecl td
 handleDecl _ _ = return ()
 
