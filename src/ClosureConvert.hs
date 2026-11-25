@@ -20,7 +20,7 @@ import Control.Monad.RWS (MonadReader(local))
 import qualified       Data.Map.Strict          as M
 
 newtype CCEnv = CCEnv { freshVarCont :: Int }
-type EnvCC = M.Map Name Int 
+type EnvCC = M.Map Name Ir 
 
 class (MonadState CCEnv m, MonadWriter [IrDecl] m) => MonadCC m where
 
@@ -50,8 +50,12 @@ type2irTy UnitTy = IrUnitTy
 type2irTy (TupleTy _ _) = IrPairTy
 type2irTy (VarTy _) = IrValue
 type2irTy (SynTy _ ty) = type2irTy ty
-type2irTy (FunTy _ _) = IrFunTy
+type2irTy (FunTy _ _) = IrClo
 
+envFun :: Name -> Ir -> Ir
+envFun name (IrVar _) = IrAccess (IrVar name) IrValue 1
+envFun name (IrAccess _ _ n) = IrAccess(IrVar name) IrValue (n+1)
+envFun _ _ = abort "envFun error: caso ir no soportada"
 
 -- | Obtiene los nombres de variables (abiertas o globales) de un término.
 captureLocalVar :: Tm info Var -> Name -> Name -> [Ir]
@@ -80,7 +84,14 @@ closureConvert (V (_, ty) (Free name)) env = do
   -- Nos construimos el valor básico que debemos devolver
   let irAux = case M.lookup name env of
                 Nothing -> IrVar name
-                Just n  -> IrAccess (IrVar "TO DO"{-<que_va_aca?>-}) IrValue (n+1)
+                Just v  -> v
+
+                -- Nothing -> IrVar "ERROR ClousereConver no se encontro 'Free name' en el entorno"
+                --Just (IrAccess _ _ 0) -> IrVar name
+                --Just a@(IrAccess _ _ _)  -> a
+                --Just (IrAccess clos _ i)  -> IrAccess clos (type2irTy ty) i
+                --Just v@(IrVar _) -> v
+                --Just _ -> abort "Error patter matching 'Free' closureConver"
 
   -- Tenemos que ver si desempaquetamos o no el elemento, dependiendo del tipo
   -- que tiene el TTerm.
@@ -135,10 +146,12 @@ closureConvert (Lam _ name _ tm) env = do
   let openTm = open localVarName tm
       captureVars = captureLocalVar openTm localVarName name
       clos = MkClosure closName captureVars
-      env' = M.insert localVarName 0 (M.map (+1) env) -- Agregamos la nueva variable al entorno
+      env' = M.insert localVarName (IrVar localVarName) (M.map (envFun closName) env) -- Agregamos la nueva variable al entorno
 
   -- Armamos el código para hacerle hoisting
   ccTm <- closureConvert openTm env'
+
+
   let packedBody = case getTy openTm of
                    VarTy _ -> ccTm
                    ty -> IrPack (type2irTy ty) ccTm
@@ -156,9 +169,8 @@ closureConvert (Let _ _ headTy headTm bodyTm) env = do
 
   localVarName <- freshLocalName   
   let openBodyTm = open localVarName bodyTm
-      env' =  M.insert localVarName 0 (M.map (+1) env) -- Agregamos la nueva variable al entorno, 
-                                                       -- Es bastante similar a lo que hicimos para CC de 'Lam ...'
-  ccBodyTm <- closureConvert openBodyTm env'
+
+  ccBodyTm <- closureConvert openBodyTm env
 
   -- Necesitamos empaquetar el ccHeadTm ya que puede que el mismo no sea de tipo IrValue
   return $ IrLet localVarName IrValue (IrPack (type2irTy headTy) ccHeadTm) ccBodyTm 
@@ -173,7 +185,7 @@ closureConvert (App (_, ty) tm1 tm2) env = do
                     _       -> type2irTy ty
       var       = case getTy tm2 of
                     VarTy _ -> arg
-                    _       -> IrPack (type2irTy ty) arg
+                    _       -> IrPack (type2irTy (getTy tm2)) arg
       irArg = IrCall (IrAccess (IrVar localVarName) IrFunTy 0) [IrVar localVarName, var] retIrType
       ir = IrLet localVarName IrClo bodyCC irArg
 
@@ -186,9 +198,9 @@ closureConvert (Fix _ _ _ _ _ tm) env = do
 
   -- Armamos la clausura
   let openTm = open2 closName localVarName tm
-      captureVars = captureLocalVar openTm localVarName closName  -- TO DO "capturar lv sin dos nombres"
+      captureVars = captureLocalVar openTm localVarName closName 
       clos = MkClosure closName captureVars
-      env' = M.insert localVarName 0 (M.map (+1) env) -- Agregamos la nueva variable al entorno
+      env' = M.insert localVarName (IrVar localVarName) (M.map (envFun closName) env) -- Agregamos la nueva variable al entorno
 
   -- Armamos el código para hacerle hoisting
   ccTm <- closureConvert openTm env'
