@@ -51,52 +51,87 @@ type2irTy (VarTy _) = IrValue
 type2irTy (SynTy _ ty) = type2irTy ty
 type2irTy (FunTy _ _) = IrClo
 
-envFun :: Name -> (Ir, IrTy) -> (Ir, IrTy)
-envFun name (IrVar _, IrFunTy) = (IrAccess (IrVar name) IrFunTy 0, IrFunTy)
-envFun name (IrVar _, irTy) = (IrAccess (IrVar name) IrValue 1, irTy)
-envFun name (IrAccess (IrVar _) IrValue n, irTy) = (IrAccess (IrVar name) IrValue (n+1), irTy)
-envFun _ _ = abort "envFun error: caso ir no soportada"
 
--- | Obtiene los nombres de variables (abiertas o globales) de un término.
---captureLocalVar :: EnvCC -> TTerm -> Name -> Name -> [Ir]
---captureLocalVar env tm argVarName funName = map (packVars env) (nubSort $ go tm []) where
---  go (V _ (Free   v)          ) xs = if (v == argVarName || (v == funName))
---                                       then xs
---                                       else v : xs
---  go (V _ (Global v)          ) xs = xs
---  go (V _ _                   ) xs = xs
---  go (Lam _ _ _ (Sc1 t)       ) xs = xs
---  go (App   _ l r             ) xs = go l $ go r xs
---  go (Print _ _ t             ) xs = go t xs
---  go (BinaryOp _ _ t u        ) xs = go t $ go u xs
---  go (Fix _ _ _ _ _ (Sc2 t)   ) xs = go t xs
---  go (IfZ _ c t e             ) xs = go c $ go t $ go e xs
---  go (Const _ _               ) xs = xs
---  go (Let _ _ _ e (Sc1 t)     ) xs = go e (go t xs)
---  go (Tuple _ t1 t2           ) xs = go t1 $ go t2 xs
---  go (UnaryOp _ _ t           ) xs = go t xs
+captureLocalVar :: TTerm -> EnvCC -> [Name] -> [(Name, IrTy)]
+captureLocalVar tm env localNames =
+  let
+    names = freeLocalVars tm localNames
+  in
+    map captureLocalVar' names
+
+  where
+    captureLocalVar' :: Name -> (Name, IrTy)
+    captureLocalVar' name = 
+      case M.lookup name env of
+        Just (EnvEntry _ irTy _) -> (name, irTy)
+        Nothing -> abort "captureLocalVar' error: variable libre fuera del entorno"
+                    
+
+-- | Obtiene los nombres de variables libres locales de un término.
+freeLocalVars :: TTerm -> [Name] ->  [Name]
+freeLocalVars tm excluded = filter (`notElem` excluded) (nubSort (go tm []))
+  where
+    go (V _ (Free v))           xs = v : xs
+    go (V _ _)                  xs = xs
+    go (Lam _ _ _ (Sc1 t))      xs = go t xs
+    go (Fix _ _ _ _ _ (Sc2 t))  xs = go t xs
+    go (App _ l r)              xs = go l $ go r xs
+    go (Print _ _ t)            xs = go t xs
+    go (BinaryOp _ _ t u)       xs = go t $ go u xs
+    go (IfZ _ c t e)            xs = go c $ go t $ go e xs
+    go (Const _ _)              xs = xs
+    go (Let _ _ _ e (Sc1 t))    xs = go e (go t xs)
+    go (Tuple _ t1 t2)          xs = go t1 $ go t2 xs
+    go (UnaryOp _ _ t)          xs = go t xs
 
 
-type EnvCC = M.Map Name (Ir, IrTy)
+reIndex :: [Name] -> EnvCC -> Name -> EnvCC
+reIndex [] env _ = env
+reIndex names env cloName = M.fromList
+  [ (n, EnvEntry (IrAccess (IrVar cloName) IrValue k) (ty n) True)
+  | (n, k) <- zip names [1..] ]
+  where
+    ty name = 
+      case M.lookup name env of
+        Nothing -> abort "reIndex error: Variable libre fuera del entorno"
+        Just (EnvEntry _ irTy _) -> irTy
+
+unpackEnvEntry :: EnvEntry -> Ir
+unpackEnvEntry (EnvEntry ir _ False) = ir
+unpackEnvEntry (EnvEntry ir IrValue True) = ir
+unpackEnvEntry (EnvEntry ir irTy True) = IrUnpack irTy ir
+
+captureIr :: EnvCC -> Name -> Ir
+captureIr env n = case M.lookup n env of
+  Nothing                          -> abort ("captureIr: variable fuera del entorno: " ++ n)
+  Just (EnvEntry loc _       True) -> loc           
+  Just (EnvEntry loc IrValue _   ) -> loc
+  Just (EnvEntry loc ty      False)-> IrPack ty loc 
+
+pack :: Ir -> IrTy -> Ir 
+pack ir IrValue = ir
+pack ir irTy = IrPack irTy ir
+
+data EnvEntry = EnvEntry Ir IrTy Bool
+
+type EnvCC = M.Map Name EnvEntry
 
 closureConvert :: MonadCC m => TTerm -> EnvCC -> [Ir] -> m Ir
 closureConvert (V _ (Global name)) _ _ = return $ IrGlobal name
-
-closureConvert (V (_, ty) (Free name)) env _ = do
-  let ir = case M.lookup name env of
-             Nothing          -> case ty of  -- Caso del let
-                                   VarTy _ -> IrVar name
-                                   _       -> IrUnpack (type2irTy ty) (IrVar name)
-             Just (ir', irTy) -> case irTy of 
-                                  IrValue -> ir'
-                                  _       -> IrUnpack irTy ir'
-  
-  return ir
-
+closureConvert (V _ (Free name)) env _ = return $ getIr env name
+  where
+    getIr :: EnvCC -> Name -> Ir
+    getIr env name = 
+      case M.lookup name env of 
+        Nothing -> abort "closureConvert error: Variable libre fuera del entorno"
+        Just e  -> unpackEnvEntry e
 closureConvert (V _ _) _ _ =
   abort "closureConvert Error: No hay variables ligadas dentro del TTerm"
                 -- Si está Bound lanzamos error.
                 -- Siempre abrimos los terminos al convertirlos
+
+closureConvert (Const _ CUnit) _ _ = 
+  return $ IrUnit
 
 closureConvert (Const _ const) _ _ = 
   return $ IrConst const
@@ -119,11 +154,16 @@ closureConvert (Tuple _ tm1 tm2) env irs = do
   let uniformTm2 = IrPack (type2irTy tyTm2) ccTm2
   return $ IrPair uniformTm1 uniformTm2
 
-closureConvert (UnaryOp _ op tm) env irs = do
+closureConvert (UnaryOp (_,ty) op tm) env irs = do
   ccTm <- closureConvert tm env irs
+
   case op of
-    Fst -> return $ IrFst ccTm
-    Snd -> return $ IrSnd ccTm
+    Fst -> return $ case ty of 
+      VarTy _ -> IrFst ccTm
+      _       -> IrUnpack (type2irTy ty) (IrFst ccTm) 
+    Snd -> return $ case ty of 
+      VarTy _ -> IrSnd ccTm
+      _       -> IrUnpack (type2irTy ty) (IrSnd ccTm) 
 
 closureConvert (IfZ (_, ty) tm1 tm2 tm3) env irs = do
   ccTm1 <- closureConvert tm1 env irs
@@ -139,22 +179,20 @@ closureConvert (Lam _ _ xTy tm) env irs = do
   -- Armamos la clausura
   let openTm = open localVarName tm
 
-      irVar = IrVar localVarName
+      -- Obtenemos las variables libres locales al cuerpo
+      capturedVars = captureLocalVar openTm env [localVarName]
 
-      capturedVar = case xTy of
-                      VarTy _ -> irVar
-                      _       -> IrPack (type2irTy xTy) irVar
+      env' = reIndex (map fst capturedVars) env closName
 
-      captureVars = irVar:irs
+      -- Creamos la clausura
+      clos = MkClosure closName (map (captureIr env . fst) capturedVars)
 
-      clos = MkClosure closName irs
+      varEntry = EnvEntry (IrVar localVarName) (type2irTy xTy) True
 
-      varEnv = (irVar, type2irTy xTy)
-
-      env' = M.insert localVarName varEnv (M.map (envFun closName) env) -- Agregamos la nueva variable al entorno
+      env'' = M.insert localVarName varEntry env' -- Agregamos la nueva variable al entorno
 
   -- Armamos el código para hacerle hoisting
-  ccTm <- closureConvert openTm env' captureVars
+  ccTm <- closureConvert openTm env'' irs
 
   let packedBody = case getTy openTm of
                    VarTy _ -> ccTm
@@ -168,18 +206,18 @@ closureConvert (Lam _ _ xTy tm) env irs = do
   -- Retornamos
   return clos
 
-
-
 closureConvert (Let _ _ headTy headTm bodyTm) env irs = do
   ccHeadTm <- closureConvert headTm env irs
+  localVarName <- freshLocalName
 
-  localVarName <- freshLocalName   
   let openBodyTm = open localVarName bodyTm
+      envEntry = EnvEntry (IrVar localVarName) (type2irTy headTy) True
+      env' = M.insert localVarName envEntry env
 
-  ccBodyTm <- closureConvert openBodyTm env irs
+  ccBodyTm <- closureConvert openBodyTm env' irs
 
   -- Necesitamos empaquetar el ccHeadTm ya que puede que el mismo no sea de tipo IrValue
-  return $ IrLet localVarName IrValue (IrPack (type2irTy headTy) ccHeadTm) ccBodyTm 
+  return $ IrLet localVarName IrValue (pack ccHeadTm (type2irTy headTy)) ccBodyTm 
 
 
 closureConvert (App (_, ty) tm1 tm2) env irs = do
@@ -198,37 +236,28 @@ closureConvert (App (_, ty) tm1 tm2) env irs = do
   return ir
 
 closureConvert (Fix _ _ fTy _ xTy tm) env irs = do
-  -- Nombre fresco para la clausura y los dos argumentos
+  -- Generamos nombres frescos para el nombre la función y la variable
   closName <- freshLocalName
-  localVarName <- freshLocalName  
+  localVarName <- freshLocalName
 
-  -- Armamos la clausura
   let openTm = open2 closName localVarName tm
 
-      irVar = IrVar localVarName
-      irVar' = IrVar closName
+      -- Obtenemos las variables libres locales al cuerpo
+      capturedVars = captureLocalVar openTm env [localVarName, closName]
 
-      capturedVar = case xTy of
-                      VarTy _ -> irVar
-                      _       -> IrPack (type2irTy xTy) irVar
+      env' = reIndex (map fst capturedVars) env closName
 
-      capturedVar' = case fTy of
-                       VarTy _ -> irVar'
-                       _       -> IrPack (type2irTy fTy) irVar'
+      clos = MkClosure closName (map (captureIr env . fst) capturedVars)
 
-      captureVars = capturedVar':(irVar:irs)
+      varEntry = EnvEntry (IrVar localVarName) (type2irTy xTy) True
 
-      clos = MkClosure closName irs
+      varEntry' = EnvEntry (IrVar closName) (type2irTy fTy) False
 
-      env' = M.map (envFun closName) env
-
-      varEnv  = ( irVar , type2irTy xTy)
-      varEnv' = ( irVar', IrFunTy)
-
-      env'' = M.insert closName varEnv' (M.insert localVarName varEnv env') -- Agregamos la nueva variable al entorno
+      env'' = M.insert closName varEntry' (M.insert localVarName varEntry env')
 
   -- Armamos el código para hacerle hoisting
-  ccTm <- closureConvert openTm env'' captureVars
+  ccTm <- closureConvert openTm env'' irs
+
   let packedBody = case getTy openTm of
                    VarTy _ -> ccTm
                    ty -> IrPack (type2irTy ty) ccTm
