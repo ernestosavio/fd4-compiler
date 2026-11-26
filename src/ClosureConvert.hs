@@ -20,7 +20,6 @@ import Control.Monad.RWS (MonadReader(local))
 import qualified       Data.Map.Strict          as M
 
 newtype CCEnv = CCEnv { freshVarCont :: Int }
-type EnvCC = M.Map Name Ir 
 
 class (MonadState CCEnv m, MonadWriter [IrDecl] m) => MonadCC m where
 
@@ -52,14 +51,33 @@ type2irTy (VarTy _) = IrValue
 type2irTy (SynTy _ ty) = type2irTy ty
 type2irTy (FunTy _ _) = IrClo
 
-envFun :: Name -> Ir -> Ir
-envFun name (IrVar _) = IrAccess (IrVar name) IrValue 1
-envFun name (IrAccess _ _ n) = IrAccess(IrVar name) IrValue (n+1)
+envFun :: Name -> EnvValue -> EnvValue
+envFun name (EnvValue (IrVar _) irTy)        = 
+  let 
+    ir' = IrAccess (IrVar name) IrValue 1
+  in
+    EnvValue ir' irTy 
+envFun name (EnvValue (IrAccess _ _ n) irTy) = 
+  let 
+    ir' = IrAccess(IrVar name) IrValue (n+1)
+  in
+    EnvValue ir' irTy
+envFun _ envVal@(EnvValueR _) = envVal
 envFun _ _ = abort "envFun error: caso ir no soportada"
 
+packVars :: EnvCC -> Name -> Ir
+packVars env name =
+  case M.lookup name env of
+    Nothing -> abort "packVars error: lookup igual a Nothing"
+    Just (EnvValue _ _)    -> IrVar name
+    Just (EnvValueR irTy)  -> 
+      case irTy of
+        IrValue -> IrVar name
+        _       -> IrPack irTy (IrVar name)
+
 -- | Obtiene los nombres de variables (abiertas o globales) de un término.
-captureLocalVar :: Tm info Var -> Name -> Name -> [Ir]
-captureLocalVar tm argVarName funName = map (\n -> IrVar n) (nubSort $ go tm []) where
+captureLocalVar :: EnvCC -> TTerm -> Name -> Name -> [Ir]
+captureLocalVar env tm argVarName funName = map (packVars env) (nubSort $ go tm []) where
   go (V _ (Free   v)          ) xs = if (v == argVarName || (v == funName))
                                        then xs
                                        else v : xs
@@ -77,27 +95,26 @@ captureLocalVar tm argVarName funName = map (\n -> IrVar n) (nubSort $ go tm [])
   go (UnaryOp _ _ t           ) xs = go t xs
 
 
+data EnvValue = EnvValue Ir IrTy | EnvValueR IrTy
+
+type EnvCC = M.Map Name EnvValue
+
 closureConvert :: MonadCC m => TTerm -> EnvCC -> m Ir
 closureConvert (V _ (Global name)) _ = return $ IrGlobal name
 
 closureConvert (V (_, ty) (Free name)) env = do  
-  -- Nos construimos el valor básico que debemos devolver
-  let irAux = case M.lookup name env of
-                Nothing -> IrVar name
-                Just v  -> v
-
-                -- Nothing -> IrVar "ERROR ClousereConver no se encontro 'Free name' en el entorno"
-                --Just (IrAccess _ _ 0) -> IrVar name
-                --Just a@(IrAccess _ _ _)  -> a
-                --Just (IrAccess clos _ i)  -> IrAccess clos (type2irTy ty) i
-                --Just v@(IrVar _) -> v
-                --Just _ -> abort "Error patter matching 'Free' closureConver"
-
-  -- Tenemos que ver si desempaquetamos o no el elemento, dependiendo del tipo
-  -- que tiene el TTerm.
-  case ty of
-    VarTy _ -> return irAux
-    _       -> return $ IrUnpack (type2irTy ty) irAux
+  let ir = case M.lookup name env of
+             Nothing               -> case ty of 
+                                        VarTy _ -> IrVar name
+                                        _       -> IrUnpack (type2irTy ty) (IrVar name) 
+             Just (EnvValueR irTy) -> case irTy of
+                                        IrValue -> IrVar name
+                                        irTy'   -> IrUnpack irTy' (IrVar name)
+             Just (EnvValue ir' irTy) -> case irTy of
+                                           IrValue -> ir'
+                                           irTy'   -> IrUnpack irTy' ir'
+  
+  return ir
 
 closureConvert (V _ _) _ =
   abort "closureConvert Error: No hay variables ligadas dentro del TTerm"
@@ -137,20 +154,23 @@ closureConvert (IfZ (_, ty) tm1 tm2 tm3) env = do
   ccTm3 <- closureConvert tm3 env
   return $ IrIfZ ccTm1 ccTm2 ccTm3 (type2irTy ty)
 
-closureConvert (Lam _ name _ tm) env = do
+closureConvert (Lam _ _ xTy tm) env = do
   -- Generamos nombres frescos para el nombre la función y la variable
   closName <- freshLocalName   
   localVarName <- freshLocalName  
 
   -- Armamos la clausura
   let openTm = open localVarName tm
-      captureVars = captureLocalVar openTm localVarName name
+      captureVars = captureLocalVar env openTm localVarName ""
+
       clos = MkClosure closName captureVars
-      env' = M.insert localVarName (IrVar localVarName) (M.map (envFun closName) env) -- Agregamos la nueva variable al entorno
+
+      varEnv = EnvValue (IrVar localVarName) (type2irTy xTy)
+
+      env' = M.insert localVarName varEnv (M.map (envFun closName) env) -- Agregamos la nueva variable al entorno
 
   -- Armamos el código para hacerle hoisting
   ccTm <- closureConvert openTm env'
-
 
   let packedBody = case getTy openTm of
                    VarTy _ -> ccTm
@@ -163,6 +183,8 @@ closureConvert (Lam _ name _ tm) env = do
 
   -- Retornamos
   return clos
+
+
 
 closureConvert (Let _ _ headTy headTm bodyTm) env = do
   ccHeadTm <- closureConvert headTm env
@@ -191,19 +213,27 @@ closureConvert (App (_, ty) tm1 tm2) env = do
 
   return ir
 
-closureConvert (Fix _ _ _ _ _ tm) env = do
+closureConvert (Fix _ _ fTy _ xTy tm) env = do
   -- Nombre fresco para la clausura y los dos argumentos
   closName <- freshLocalName
   localVarName <- freshLocalName  
 
   -- Armamos la clausura
   let openTm = open2 closName localVarName tm
-      captureVars = captureLocalVar openTm localVarName closName 
+
+      captureVars = captureLocalVar env openTm localVarName closName
+
       clos = MkClosure closName captureVars
-      env' = M.insert localVarName (IrVar localVarName) (M.map (envFun closName) env) -- Agregamos la nueva variable al entorno
+
+      env' = M.map (envFun closName) env
+
+      varEnv = EnvValue (IrVar localVarName) (type2irTy xTy)
+      varEnv' = EnvValueR (type2irTy fTy)
+
+      env'' = M.insert closName varEnv' (M.insert localVarName varEnv env') -- Agregamos la nueva variable al entorno
 
   -- Armamos el código para hacerle hoisting
-  ccTm <- closureConvert openTm env'
+  ccTm <- closureConvert openTm env''
   let packedBody = case getTy openTm of
                    VarTy _ -> ccTm
                    ty -> IrPack (type2irTy ty) ccTm
