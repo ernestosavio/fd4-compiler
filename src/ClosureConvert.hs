@@ -16,12 +16,14 @@ import                 Data.List.Extra                ( nubSort )
 
 import Control.Monad.State
 import Control.Monad.Writer
-import Control.Monad.RWS (MonadReader(local))
 import qualified       Data.Map.Strict          as M
 
 newtype CCEnv = CCEnv { freshVarCont :: Int }
 
 class (MonadState CCEnv m, MonadWriter [IrDecl] m) => MonadCC m where
+
+
+--  freshLocalVar hace falta? O no la estamos usando y deberíamos hacerlo?
 
 -- Mantenemos dos generadores de variables: Uno local y uno global para no
 -- perder la distinción en el AST.
@@ -52,6 +54,50 @@ type2irTy (SynTy _ ty) = type2irTy ty
 type2irTy (FunTy _ _) = IrClo
 
 
+{-
+  Uno de los grandes problemas que tuvimos, es manejar las substituciones
+  de las variables libres. Quisimos llevar una lista para poder 
+  "reconstruir" nuestro EnvCC, pero el problema es que esta lista puede 
+  contener FV que ya no tenemos que capturar, y como la lista se pasa 
+  recursivamente no sabemos determinar cuales de estos elementos no debemos 
+  capturar (deberíamos recorrer todo el TTerm que termina siendo lo mismo 
+  que hacemos ahora)
+  La otra idea era llevar una EnvEntry similar a cómo lo hacemos ahora. 
+  La misma tenía un Ir y un IrTy. El problema es que queríamos modificar
+  los accesos y terminabamos rompiendo todo. Algunos de los problemas con 
+  esta idea fueron:
+
+   o Aumentabamos en 'n' unidades el índice de acceso y cambiamos el 
+   valor de la clausura a la cual pertenecemos. El problema de esto es que 
+   la lista de capturas del MkClosure puede no respetar estos índices, por lo que 
+   se nos rompe (ya que pueden haber casteos a fd4_value en los mk_closure que no deben estar 
+   y faltar otros).
+   
+   o Además tuvimos problemas lidiando con el fix, ya que los dos entran al entorno como un 
+   IrVar, pero después hay que cambiar los índices en 2 unidades y que los reemplazos de los IrVar 
+   sean correctos. Esto es muy complicado ya que tendríamos que llevar: la cantidad de IrVars 
+   en el entorno para que los IrAccess se modifiquen correctamente (se desplazen 2 unidades) y 
+   debemos marcar de alguna forma la diferencia entre los dos IrVar presentes para saber cual entra 
+   con IrAccess 1/2 en el próximo desplazamiento.
+
+  El problema 2 era más o menos sencillo de solucionar (aunque engorroso). El problema 1 era muy 
+  complicado, y eso nos llevó a otra idea.
+
+  Cuando vimos que esto era muy complejo, pensamos en la posibilidad de recrear el entorno en 
+  cada paso a partir de las capturas dentro del cuerpo de un FIX/LAMBDA. Al empezar con esto, nos trabamos 
+  mucho porque si bien encontrar las variables libres locales para una función es fácil, esto implica que:
+
+    o Debemos recorrer todo un TTerm cada vez que encontramos un Lambda o un Fix.
+
+  Tratamos de buscale la vuelta, pero la verdad no pudimos. Así que lo implementamos a costa de la eficiencia.
+  Para nosotros esto tiene sentido, ya que no sabemos qué forma tiene el conjunto de FV locales respecto a una función
+  a partir del conjunto de FV locales respecto al llamado recursivo anterior. Puede que no necesitemos capturar todos el 
+  conjunto y para averiguarlo deberíamos recorrer todo el TTerm así que creemos que no queda de otra.
+  Otra opción que descartamos era usar el mismo env para tratar de calcular este entorno, pero estamos en la misma (de hecho
+  representan el mismo conjunto).
+-}
+
+-- Realmente quiero el IrTy? Lo uso?
 captureLocalVar :: TTerm -> EnvCC -> [Name] -> [(Name, IrTy)]
 captureLocalVar tm env localNames =
   let
@@ -112,26 +158,53 @@ pack :: Ir -> IrTy -> Ir
 pack ir IrValue = ir
 pack ir irTy = IrPack irTy ir
 
+-- Entrada propuesta por Claude. Nosotros llevamos (Ir, IrTy). No deja de 
+-- ser implementable, pero esto es más prolijo
+-- Ir: Declaración en el lenguaje intermedio
+-- IrTy: El tipo con el que debe ser interpretado, en caso de que 
+-- sea un valor uniforme
+-- Bool: Nos dice si es o nó un valor uniforme
 data EnvEntry = EnvEntry Ir IrTy Bool
+
+
+{-
+  La idea detrás de este entorno, es poder buscar un nombre y reemplazarlo por el Ir que va (para las variables Free).
+  Primero probamos un entorno del tipo Name -> Int para poder realizar correctamente los accesos, pero nos dimos 
+  cuenta que:
+
+    o Por más que tengamos el índice, necesitamos saber el nombre de la clausura a la que debo ir a consultarle 
+    el valor dentro del entorno.
+
+  Esto lo charlamos el martes con Mauro y Guido, para que nos tiren un centro y surgió esta propuesto (medio que estábamos escuchando 
+  una consulta que hicieron unos compañeros a Guido, nos surgió la idea de llevar un entorno Name -> Ir. Le preguntamos a Mauro y nos dio
+  el visto bueno para darle para adelante). 
+
+  Como se aclaró más arriba, luego transformamos el entorno Name -> Ir a algo del tipo Name -> (Ir, IrTy) y finalmente derivamos en 
+  Name -> EnvEntry como se puede apreciar abajo.
+-}
 
 type EnvCC = M.Map Name EnvEntry
 
+
+-- Hace falta la lista de Ir?
 closureConvert :: MonadCC m => TTerm -> EnvCC -> [Ir] -> m Ir
 closureConvert (V _ (Global name)) _ _ = return $ IrGlobal name
-closureConvert (V _ (Free name)) env _ = return $ getIr env name
-  where
-    getIr :: EnvCC -> Name -> Ir
-    getIr env name = 
-      case M.lookup name env of 
-        Nothing -> abort "closureConvert error: Variable libre fuera del entorno"
-        Just e  -> unpackEnvEntry e
+closureConvert (V _ (Free name)) env _ = do 
+  let ir = case M.lookup name env of
+             Nothing -> abort "closureConvert error: Variable libre fuera del entorno"
+             Just e  -> unpackEnvEntry e
+  return ir
+
 closureConvert (V _ _) _ _ =
   abort "closureConvert Error: No hay variables ligadas dentro del TTerm"
                 -- Si está Bound lanzamos error.
                 -- Siempre abrimos los terminos al convertirlos
 
+-- Es necesario hacer el pattern matchin porque en C.hs toma el valor 
+-- como IrUnit. Nosotros no distinguíamos y por eso llegaba al último 
+-- caso de'emit'
 closureConvert (Const _ CUnit) _ _ = 
-  return $ IrUnit
+  return IrUnit
 
 closureConvert (Const _ const) _ _ = 
   return $ IrConst const
@@ -158,6 +231,9 @@ closureConvert (UnaryOp (_,ty) op tm) env irs = do
   ccTm <- closureConvert tm env irs
 
   case op of
+    -- Es necesario desempaquetar, ya que no son variables 
+    -- y por ende no se va a desempaquetar solo (debemos chequear si 
+    -- el tipo de salida es o no polimórfico)
     Fst -> return $ case ty of 
       VarTy _ -> IrFst ccTm
       _       -> IrUnpack (type2irTy ty) (IrFst ccTm) 
@@ -182,14 +258,18 @@ closureConvert (Lam _ _ xTy tm) env irs = do
       -- Obtenemos las variables libres locales al cuerpo
       capturedVars = captureLocalVar openTm env [localVarName]
 
+      -- Reconstruimos el entorno para reemplazar en el cuerpo del Lambda
       env' = reIndex (map fst capturedVars) env closName
 
       -- Creamos la clausura
       clos = MkClosure closName (map (captureIr env . fst) capturedVars)
 
-      varEntry = EnvEntry (IrVar localVarName) (type2irTy xTy) True
+      -- Creamos la nueva entrada al entorno, la misma entra como un IrVar ya que es un 
+      -- argumento de la función
+      envEntry = EnvEntry (IrVar localVarName) (type2irTy xTy) True
 
-      env'' = M.insert localVarName varEntry env' -- Agregamos la nueva variable al entorno
+      -- Agregamos la nueva variable al entorno
+      env'' = M.insert localVarName envEntry env' 
 
   -- Armamos el código para hacerle hoisting
   ccTm <- closureConvert openTm env'' irs
@@ -245,15 +325,20 @@ closureConvert (Fix _ _ fTy _ xTy tm) env irs = do
       -- Obtenemos las variables libres locales al cuerpo
       capturedVars = captureLocalVar openTm env [localVarName, closName]
 
+      -- Reconstruimos el entorno para reemplazar en el cuerpo del Lambda      
       env' = reIndex (map fst capturedVars) env closName
 
+      -- Creamos la clausura
       clos = MkClosure closName (map (captureIr env . fst) capturedVars)
 
-      varEntry = EnvEntry (IrVar localVarName) (type2irTy xTy) True
+      -- Creamos la nueva entrada al entorno, la misma entra como un IrVar ya que es un 
+      -- argumento de la función
+      envEntry = EnvEntry (IrVar localVarName) (type2irTy xTy) True
 
-      varEntry' = EnvEntry (IrVar closName) (type2irTy fTy) False
+      -- Hacemos lo mismo para la entrada de la misma función del fix.
+      envEntry' = EnvEntry (IrVar closName) (type2irTy fTy) False
 
-      env'' = M.insert closName varEntry' (M.insert localVarName varEntry env')
+      env'' = M.insert closName envEntry' (M.insert localVarName envEntry env')
 
   -- Armamos el código para hacerle hoisting
   ccTm <- closureConvert openTm env'' irs
