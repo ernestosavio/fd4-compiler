@@ -428,7 +428,7 @@ void run(code init_c)
 
 		case PRINT: {
 			wchar_t wc;
-			while ((wc = *c++))
+			while ((wc = *c++) != 268435456) // 268435456 nuevo opCode para NULL
 				putwchar(wc);
 
 			break;
