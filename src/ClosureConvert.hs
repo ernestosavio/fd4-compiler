@@ -61,6 +61,7 @@ type2irTy (FunTy _ _) = IrClo
    la lista de capturas del MkClosure puede no respetar estos índices, por lo que 
    se nos rompe (ya que pueden haber casteos a fd4_value en los mk_closure que no deben estar 
    y faltar otros).
+   (Nos quedaba en desorden)
    
    o Además tuvimos problemas lidiando con el fix, ya que los dos entran al entorno como un 
    IrVar, pero después hay que cambiar los índices en 2 unidades y que los reemplazos de los IrVar 
@@ -86,7 +87,6 @@ type2irTy (FunTy _ _) = IrClo
   representan el mismo conjunto).
 -}
 
--- Realmente quiero el IrTy? Lo uso?
 captureLocalVar :: TTerm -> EnvCC -> [Name] -> [(Name, IrTy)]
 captureLocalVar tm env localNames =
   let
@@ -241,6 +241,10 @@ closureConvert (Lam _ _ xTy tm) env = do
 
       -- Obtenemos las variables libres locales al cuerpo
       capturedVars = captureLocalVar openTm env [localVarName]
+      {- 
+        No capturamos de más porque las variables que se ligan más adelante
+          todavía no están libres.
+      -} 
 
       -- Reconstruimos el entorno para reemplazar en el cuerpo del Lambda
       env' = reIndex capturedVars closName
@@ -349,8 +353,8 @@ runCC :: Module -> IrDecls
 runCC decls = 
   let 
     result = runWriter $ runStateT (runCC' decls) (CCEnv 0)
-    hoistFun = fst $ fst result
-    globalFun = snd result 
+    hoistFun = fst $ fst result -- Declaraciones transformadas a IrDecl (globales)
+    globalFun = snd result -- Funciones hoisteadas
   in
     IrDecls $ hoistFun ++ globalFun
 
